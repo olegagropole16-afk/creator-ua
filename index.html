@@ -132,6 +132,8 @@ function applyLocale(lang){
  set(".plan:nth-child(1) a .btn",t.try);set(".plan:nth-child(2) .tag",t.popular);set(".plan:nth-child(2) button",t.soon);set(".plan:nth-child(3) button",t.soon);
  set("#plans > p.notice",t.priceNote);set(".footer .footrow > div:first-child div",t.tagline);set(".footer .footrow > div:last-child", "© 2026 KREATOR UA · All rights reserved");
  const modesNow=modeLocale[lang]||modeLocale.uk;
+ const currentModeIndex=["text","social","idea","video","music","image"].indexOf(mode);
+ if(modesNow[currentModeIndex]){set("#tooltitle",modesNow[currentModeIndex][0]);set("#tooldesc",modesNow[currentModeIndex][1]);}
  document.querySelectorAll("[data-mode]").forEach((b,i)=>{b.onclick=()=>{mode=b.dataset.mode;document.querySelectorAll("[data-mode]").forEach(x=>x.classList.toggle("active",x===b));const ix=["text","social","idea","video","music","image"].indexOf(mode);const pair=modesNow[ix];document.getElementById("tooltitle").textContent=pair[0];document.getElementById("tooldesc").textContent=pair[1];document.getElementById("prompt").placeholder=t.placeholder;document.getElementById("output").textContent=t.output;}});
  document.getElementById("lang").value=lang;
 }
