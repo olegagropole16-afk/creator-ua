@@ -19,3 +19,44 @@ test("all studio modes have a corresponding definition", () => {
     assert.match(html, new RegExp("^\\s*" + mode + ":\\s*\\{", "m"));
   }
 });
+
+
+test("frontend declares Ukrainian and a mobile viewport", () => {
+  const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+  assert.match(html, /<html lang="uk">/);
+  assert.match(html, /name="viewport"[^>]*width=device-width/);
+  assert.match(html, /@media\\s*\\(max-width:\\s*520px\\)/);
+});
+
+test("demo generation is clearly disclosed as local, not live AI", () => {
+  const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+  assert.match(html, /локальним шаблоном/);
+  assert.match(html, /зовнішні AI-моделі та облік кредитів ще не підключені/);
+  assert.match(html, /без підключення зовнішньої AI-моделі/);
+});
+
+test("user prompt is rendered as text rather than injected as HTML", () => {
+  const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+  assert.match(html, /out\\.textContent\\s*=\\s*makeDraft/);
+  assert.doesNotMatch(html, /out\\.innerHTML\\s*=\\s*makeDraft/);
+});
+
+test("language control does not falsely claim the interface switched to English", () => {
+  const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+  assert.match(html, /Інтерфейс поки доступний українською/);
+  assert.doesNotMatch(html, /b\\.textContent=b\\.textContent==="UA"\\?"EN":"UA"/);
+});
+
+test("copy, download and clear controls remain available", () => {
+  const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+  for (const id of ["copyoutput", "downloadoutput", "clearoutput", "statusline"]) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  assert.match(html, /aria-live="polite"/);
+});
+
+test("pricing is identified as a draft, not an active offer", () => {
+  const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+  assert.match(html, /Ціни поки тестові/);
+  assert.match(html, /ціни та обсяги кредитів будуть затверджені/);
+});
