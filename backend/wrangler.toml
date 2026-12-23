@@ -1,0 +1,13 @@
+name = "creator-ua-api"
+main = "src/index.js"
+compatibility_date = "2026-12-23"
+
+# Create the D1 database first, then replace the placeholder with its real ID.
+[[d1_databases]]
+binding = "DB"
+database_name = "creator-ua"
+database_id = "REPLACE_WITH_REAL_D1_DATABASE_ID"
+
+[vars]
+# Set ALLOWED_ORIGINS to the production website origin before launch.
+# Do not put API keys here. Use Cloudflare Worker Secrets instead.
