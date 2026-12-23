@@ -12,6 +12,13 @@ test("inline frontend JavaScript parses without syntax errors", () => {
   assert.doesNotThrow(() => new vm.Script(script), "inline script must be valid JavaScript");
 });
 
+test("saved interface language initializes the current studio title and description", () => {
+  const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+  assert.match(html, /const currentModeIndex=\["text","social","idea","video","music","image"\]\.indexOf\(mode\)/);
+  assert.match(html, /set\("#tooltitle",modesNow\[currentModeIndex\]\[0\]\)/);
+  assert.match(html, /set\("#tooldesc",modesNow\[currentModeIndex\]\[1\]\)/);
+});
+
 test("all studio modes have a corresponding definition", () => {
   const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
   for (const mode of ["text", "social", "idea", "image", "video", "music"]) {
