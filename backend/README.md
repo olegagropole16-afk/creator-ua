@@ -1,0 +1,41 @@
+# Backend starter
+
+This directory contains a deliberately safe Cloudflare Worker foundation.
+
+## What works in this scaffold
+- Health endpoint: GET /health.
+- Public capability catalog: GET /api/v1/catalog.
+- Supabase Auth session validation for GET /api/v1/me and GET /api/v1/credits.
+- D1 schema for accounts, credit ledger, generation jobs, assets, subscriptions and payment events.
+- CORS allow-list support through ALLOWED_ORIGINS.
+
+## What is intentionally disabled
+- Paid AI generation.
+- Credit reservation/capture/refunds.
+- Payment checkout and webhooks.
+- Public account registration UI.
+
+These features must not be enabled until provider adapters, verified payment webhooks, idempotency, rate limits and end-to-end tests are complete. The API returns an explicit unavailable response instead of pretending to generate media.
+
+## Deployment preparation
+
+1. Create a Cloudflare Worker and D1 database in the project owner's Cloudflare account.
+2. Replace the placeholder D1 database_id in wrangler.toml.
+3. Apply the migration in migrations/0001_init.sql.
+4. Configure Supabase Auth and set SUPABASE_URL and SUPABASE_ANON_KEY as Worker secrets/variables.
+5. Set ALLOWED_ORIGINS to the exact production website origin.
+6. Add AI provider credentials only as Worker Secrets after the relevant adapters are implemented.
+7. Test account validation and ledger access before connecting any paid generation.
+
+Example commands (run by the project owner in a terminal with Wrangler authenticated):
+
+```bash
+npx wrangler d1 create creator-ua
+npx wrangler d1 execute creator-ua --remote --file=backend/migrations/0001_init.sql
+npx wrangler secret put SUPABASE_URL
+npx wrangler secret put SUPABASE_ANON_KEY
+npx wrangler secret put ALLOWED_ORIGINS
+npx wrangler deploy
+```
+
+The commands are documentation only; no account, database, or paid service has been created by this commit.
