@@ -71,3 +71,68 @@ test("browser origins are rejected until an explicit CORS allow-list is configur
   }), {});
   assert.equal(response.status, 403);
 });
+
+
+test("generation validation accepts a well-formed request without starting generation", async () => {
+  const response = await worker.fetch(request("/api/v1/generations/validate", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ type: "text", prompt: "Write a short video caption" })
+  }), {});
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.valid, true);
+  assert.equal(body.type, "text");
+  assert.equal(body.generationEnabled, false);
+  assert.equal(body.estimatedCredits, null);
+});
+
+test("generation validation rejects malformed JSON", async () => {
+  const response = await worker.fetch(request("/api/v1/generations/validate", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{invalid"
+  }), {});
+  assert.equal(response.status, 400);
+});
+
+test("generation validation rejects unsupported types and empty prompts", async () => {
+  const unsupported = await worker.fetch(request("/api/v1/generations/validate", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ type: "voice", prompt: "hello there" })
+  }), {});
+  assert.equal(unsupported.status, 400);
+
+  const empty = await worker.fetch(request("/api/v1/generations/validate", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ type: "text", prompt: "  " })
+  }), {});
+  assert.equal(empty.status, 400);
+});
+
+test("generation validation rejects oversized prompts and non-JSON requests", async () => {
+  const oversized = await worker.fetch(request("/api/v1/generations/validate", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ type: "text", prompt: "x".repeat(4001) })
+  }), {});
+  assert.equal(oversized.status, 400);
+
+  const wrongType = await worker.fetch(request("/api/v1/generations/validate", {
+    method: "POST",
+    headers: { "content-type": "text/plain" },
+    body: "hello"
+  }), {});
+  assert.equal(wrongType.status, 415);
+});
+
+test("generation validation enforces a 16 KB request body limit", async () => {
+  const response = await worker.fetch(request("/api/v1/generations/validate", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ type: "text", prompt: "x".repeat(17000) })
+  }), {});
+  assert.equal(response.status, 413);
+});
