@@ -63,3 +63,11 @@ test("preflight requests return the configured CORS policy", async () => {
   assert.equal(response.status, 204);
   assert.equal(response.headers.get("access-control-allow-methods"), "GET,POST,OPTIONS");
 });
+
+
+test("browser origins are rejected until an explicit CORS allow-list is configured", async () => {
+  const response = await worker.fetch(request("/health", {
+    headers: { Origin: "https://creator-ua.example" }
+  }), {});
+  assert.equal(response.status, 403);
+});
