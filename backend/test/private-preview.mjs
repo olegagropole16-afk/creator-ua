@@ -1,0 +1,45 @@
+import {DatabaseSync} from "node:sqlite";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import api from "../src/index.js";
+const db=new DatabaseSync(":memory:");
+for(const name of ["0001_init","0002_credit_ledger_triggers"])
+  db.exec(readFileSync(new URL("../migrations/"+name+".sql",import.meta.url),"utf8"));
+const env={SUPABASE_URL:"https://auth.example",SUPABASE_ANON_KEY:"test",
+  DB:{prepare(sql){const q=db.prepare(sql);return {bind(...args){return {
+    first:()=>q.get(...args),run:()=>({meta:q.run(...args)})};}};}}};
+let calls=0,fail=false,subject="owner";
+globalThis.fetch=async (url,opts)=>{
+  if(String(url).startsWith(env.SUPABASE_URL))return Response.json({id:subject});
+  assert.equal(url,"https://api.openai.com/v1/responses");
+  calls++;
+  if(fail)return new Response("",{status:503});
+  return Response.json({status:"completed",output:[{type:"message",role:"assistant",content:[{type:"output_text",text:"Привіт"}]}]});
+};
+async function call(prompt,auth=true){
+  const body=JSON.stringify({prompt,language:"uk"});
+  return api.fetch(new Request("https://example.org/api/v1/"+(prompt?"text-preview":"me"),{
+    headers:{...(auth?{Authorization:"Bearer test"}:{}),...(prompt?{"Content-Type":"application/json","Content-Length":String(Buffer.byteLength(body))}:{})},
+    ...(prompt?{method:"POST",body}:{})}),env);
+}
+const profile=await (await call()).json();
+assert.equal(profile.credits,0);
+assert.equal(profile.textPreview,false);
+assert.equal((await call("hello")).status,403);
+Object.assign(env,{TEXT_PREVIEW_USER_ID:profile.user.id,OPENAI_API_KEY:"mock",OPENAI_TEXT_MODEL:"mock"});
+assert.equal((await call("hello",false)).status,401);
+subject="other";
+assert.equal((await call("hello")).status,403);
+subject="owner";
+assert.equal((await call("x")).status,400);
+assert.equal(calls,0);
+assert.equal((await (await call("hello")).json()).text,"Привіт");
+fail=true;
+assert.equal((await call("hello")).status,502);
+fail=false;
+assert.equal((await call("hello")).status,200);
+assert.equal((await call("hello")).status,429);
+assert.equal(calls,3);
+assert.equal((await (await call()).json()).credits,0);
+assert.equal(db.prepare("SELECT count(*) n FROM credit_ledger").get().n,0);
+console.log("Private preview tests passed");

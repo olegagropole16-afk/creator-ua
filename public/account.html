@@ -40,6 +40,13 @@
 <div class="profile"><span data-i="email">Електронна пошта</span><strong id="profileEmail"></strong></div>
 <div class="profile"><span data-i="credits">Кредити</span><strong id="balance">—</strong></div>
 <p class="muted" id="balanceNote" data-i="pending">Кредитна система ще налаштовується. Покупки недоступні.</p>
+<details id="accountInfo" hidden><summary>ID</summary><code id="accountId"></code></details>
+<form id="pilot" hidden>
+<label><span id="pilotTitle"></span><textarea id="pilotPrompt" required minlength="3" maxlength="4000" rows="4"></textarea></label>
+<small id="pilotNote"></small>
+<button class="primary" id="pilotSend" type="submit"></button>
+<div id="pilotResult" role="status"></div>
+</form>
 <a href="/#studio" class="primary" data-i="studio">Перейти до студії</a>
 <button type="button" id="logout" class="link" data-i="logout">Вийти</button>
 </div>

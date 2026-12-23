@@ -51,12 +51,20 @@ async function showSession(session){
     if(error||!data.user){showMode("login");showStatus("invalid",true);return;}
     $("heading").textContent=t.profileHeading;
     $("profileEmail").textContent=data.user.email||"—";
+    $("accountInfo").hidden=$("pilot").hidden=true;
+    $("accountInfo").open=false;
+    $("accountId").textContent=$("pilotResult").textContent=$("pilotPrompt").value="";
     $("balance").textContent="—";$("balanceNote").hidden=false;
     $("profile").hidden=false;showStatus("signedIn");
     const response=await fetch("/api/v1/me",{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});
     if(own!==revision||response.status!==200)return;
     const profile=await response.json();
-    if(own===revision&&Number.isSafeInteger(profile.credits)&&profile.credits>=0)$("balance").textContent=String(profile.credits);
+    if(own===revision&&Number.isSafeInteger(profile.credits)&&profile.credits>=0){
+      $("balance").textContent=String(profile.credits);
+      $("accountId").textContent=profile.user.id;
+      $("accountInfo").hidden=false;
+      $("pilot").hidden=profile.textPreview!==true;
+    }
   }catch{
     if(own===revision&&$("profile").hidden){showMode("login");showStatus("unavailable",true);}
   }
@@ -129,3 +137,33 @@ $("logout").onclick=async ()=>{
     else {showMode("login");showStatus();}
   }catch{showStatus("unavailable",true);}
 })();
+
+const pilotLabels={
+ uk:["Приватний тест · Про що написати?", "Запит отримає OpenAI. До 3 спроб загалом, включно з помилками. Без списання кредитів сайту. Можлива плата за API.", "Створити текст", "Ліміт вичерпано або запит ще виконується.", "Не вдалося отримати текст."],
+ en:["Private test · What should I write?", "Sent to OpenAI. 3 attempts total including errors. No site credits charged. API fees may apply.", "Generate text", "Limit reached or request in progress.", "Text unavailable."],
+ pl:["Test prywatny · O czym napisać?", "Wysyłka do OpenAI. 3 próby łącznie z błędami. Bez utraty kredytów. Możliwe opłaty API.", "Utwórz tekst","Limit lub żądanie w toku.","Nie udało się uzyskać tekstu."],
+ de:["Privater Test · Worüber schreiben?", "An OpenAI gesendet. 3 Versuche inkl. Fehler. Keine Credits. API-Gebühren möglich.", "Text erstellen","Limit erreicht oder Anfrage läuft.","Text nicht verfügbar."],
+ es:["Prueba privada · ¿Sobre qué escribo?", "Se envía a OpenAI. 3 intentos incluidos los errores. Sin gastar créditos. La API puede tener coste.", "Crear texto","Límite alcanzado o solicitud en curso.","Texto no disponible."],
+ fr:["Test privé · Sur quoi écrire ?", "Envoi à OpenAI. 3 essais, erreurs comprises. Aucun crédit débité. Frais API possibles.", "Créer le texte","Limite atteinte ou demande en cours.","Texte indisponible."]
+}[lang] || [];
+["pilotTitle","pilotNote","pilotSend"].forEach((id,i)=>$(id).textContent=pilotLabels[i]);
+let sending=false;
+$("pilot").onsubmit=async event=>{
+  event.preventDefault();
+  const prompt=$("pilotPrompt").value.trim();
+  if(sending||$("pilot").hidden||prompt.length<3)return;
+  const own=revision;
+  sending=$("pilotSend").disabled=true;
+  $("pilotResult").textContent=t.loading;
+  try{
+    const {data}=await client.auth.getSession();
+    if(own!==revision||!data.session)return;
+    const response=await fetch("/api/v1/text-preview",{
+      method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+data.session.access_token},
+      body:JSON.stringify({prompt,language:lang})
+    });
+    const result=await response.json();
+    if(own===revision)$("pilotResult").textContent=response.ok&&result.text?result.text:pilotLabels[response.status===429?3:4];
+  }catch{if(own===revision)$("pilotResult").textContent=pilotLabels[4];}
+  finally{sending=$("pilotSend").disabled=false;}
+};

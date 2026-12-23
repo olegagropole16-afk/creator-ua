@@ -1,5 +1,4 @@
-// Server-only adapter. This module is deliberately not reachable from a public
-// generation endpoint until authentication, quota and credit safeguards pass.
+// Server-only adapter for authenticated private tests.
 const languages = { uk:"Ukrainian", en:"English", pl:"Polish", es:"Spanish", de:"German", fr:"French" };
 const purposes = { text:"write the requested text", social:"draft the social media content", idea:"develop concrete creative ideas", image:"write an image generation prompt (not an image)", video:"write a video script (not a video)", music:"draft a music concept or lyrics (not an audio file)" };
 const tones = ["creative","professional","friendly","energetic"];

@@ -1,3 +1,46 @@
+import {generateText, textInput} from "./text-provider.js";
+
+function canPreview(env,user) {
+  return Boolean(env.OPENAI_API_KEY && env.OPENAI_TEXT_MODEL &&
+    user.id && user.id === env.TEXT_PREVIEW_USER_ID);
+}
+
+// One private pilot, three attempts total, including failed requests.
+// Claim before calling the provider. No prompt, output or token is logged.
+async function preview(request,env,origin) {
+  const fail = status => json({error:"Text preview unavailable"},status,origin);
+  if (!request.headers.get("content-type")?.startsWith("application/json")) return fail(415);
+  const size = Number(request.headers.get("content-length"));
+  if (!size || size > 16384) return fail(413);
+  const auth = await requireUser(request,env);
+  if (auth.error) return fail(auth.status);
+  if (!canPreview(env,auth.user)) return fail(403);
+  let input;
+  try {
+    const {prompt,language} = await request.json();
+    if (typeof language !== "string") return fail(400);
+    input = textInput({prompt,language});
+  } catch { return fail(400); }
+  const id = crypto.randomUUID();
+  const claim = await env.DB.prepare(`
+    INSERT INTO generation_jobs
+      (id,user_id,modality,status,provider,model,idempotency_key,created_at,updated_at)
+    SELECT ?,?,'text','processing','openai',?, 'private-text:' || count(*),datetime('now'),datetime('now')
+    FROM generation_jobs WHERE idempotency_key GLOB 'private-text:*'
+    HAVING count(*) < 3 AND count(CASE WHEN status='processing' AND created_at > datetime('now','-2 minutes') THEN 1 END)=0
+    ON CONFLICT(idempotency_key) DO NOTHING
+  `).bind(id,auth.user.id,env.OPENAI_TEXT_MODEL).run();
+  if (claim.meta.changes !== 1) return fail(429);
+  let output;
+  try { output = await generateText(env,input); }
+  catch {
+    await env.DB.prepare("UPDATE generation_jobs SET status='failed',error_code='provider_failure',updated_at=datetime('now') WHERE id=?").bind(id).run();
+    return fail(502);
+  }
+  await env.DB.prepare("UPDATE generation_jobs SET status='succeeded',updated_at=datetime('now') WHERE id=?").bind(id).run();
+  return json({text:output.text},200,origin);
+}
+
 const json = (data, status = 200, origin = "*") =>
   new Response(JSON.stringify(data), {
     status,
@@ -70,10 +113,12 @@ async function handle(request, env) {
   }
 
   const url = new URL(request.url);
+  if (request.method === "POST" && url.pathname === "/api/v1/text-preview") return preview(request,env,origin);
   if (request.method === "GET" && url.pathname === "/health") {
     return json({
       service: "creator-ua-api",
       status: "scaffold",
+      textPreviewVersion: 1,
       databaseConfigured: Boolean(env.DB),
       authConfigured: Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY),
       generationEnabled: false,
@@ -84,12 +129,12 @@ async function handle(request, env) {
   if (request.method === "GET" && url.pathname === "/api/v1/catalog") {
     return json({
       products: [
-        { id: "text", label: "Тексти та ідеї", status: env.OPENAI_API_KEY ? "provider_key_present_backend_pending" : "setup_required" },
+        { id: "text", label: "Тексти та ідеї", status: env.OPENAI_API_KEY ? "public_text_disabled" : "setup_required" },
         { id: "image", label: "Фото та зображення", status: env.RUNWAYML_API_SECRET ? "provider_key_present_backend_pending" : "setup_required" },
         { id: "video", label: "AI-відео", status: env.RUNWAYML_API_SECRET ? "provider_key_present_backend_pending" : "setup_required" },
         { id: "music", label: "AI-музика", status: env.RUNWAYML_API_SECRET ? "provider_key_present_backend_pending" : "setup_required" }
       ],
-      note: "Catalog preview only. Generation is intentionally disabled until billing, authentication, credit accounting and provider jobs pass end-to-end tests."
+      note: "Catalog preview only. Public generation is intentionally disabled until billing, authentication, credit accounting and provider jobs pass end-to-end tests."
     }, 200, origin);
   }
 
@@ -100,7 +145,7 @@ async function handle(request, env) {
       const account = await env.DB.prepare(
         "SELECT balance, updated_at FROM credit_accounts WHERE user_id = ?"
       ).bind(auth.user.id).first();
-      return json({ user: auth.user, credits: account?.balance ?? 0 }, 200, origin);
+      return json({ user: auth.user, credits: account?.balance ?? 0, textPreview: canPreview(env,auth.user) }, 200, origin);
     }
     const ledger = await env.DB.prepare(
       "SELECT id, amount, entry_type, reference_id, description, created_at FROM credit_ledger WHERE user_id = ? ORDER BY created_at DESC LIMIT 100"
