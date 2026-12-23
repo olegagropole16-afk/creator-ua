@@ -39,3 +39,10 @@ npx wrangler deploy
 ```
 
 The commands are documentation only; no account, database, or paid service has been created by this commit.
+
+## Generation request validation
+
+- `POST /api/v1/generations/validate` checks the JSON request shape for text, image, video and music tasks.
+- It rejects non-JSON bodies, malformed JSON, unsupported task types, prompts shorter than 3 characters or longer than 4,000 characters, and request bodies larger than 16 KB.
+- This endpoint does not call an AI provider, reserve credits, or start a generation job. Its response explicitly reports `generationEnabled: false` and `estimatedCredits: null`.
+- `POST /api/v1/generations` remains disabled until credit reservation/capture/refund, idempotency, provider adapters, abuse controls and end-to-end tests are implemented.
