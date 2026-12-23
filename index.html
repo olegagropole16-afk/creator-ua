@@ -63,7 +63,8 @@ text:{title:"AI Генератор текстів",desc:"Створи пост, 
 social:{title:"Контент для соцмереж",desc:"Підготуй ідею та текст для своєї аудиторії.",placeholder:"Наприклад: Дай 5 ідей TikTok-відео для майстра манікюру..."},
 idea:{title:"Генератор ідей",desc:"Перетвори задум на конкретну творчу концепцію.",placeholder:"Наприклад: Придумай незвичайну ідею для запуску бренду одягу..."},
 video:{title:"AI Відео — сценарій",desc:"Підготуй концепцію та короткий сценарій майбутнього ролика.",placeholder:"Опиши відео, яке хочеш створити..."},
-music:{title:"AI Музика — концепція",desc:"Сформуй ідею пісні, настрій та напрям звучання.",placeholder:"Опиши тему, жанр і настрій майбутньої пісні..."},\nimage:{title:"AI Зображення — промпт",desc:"Підготуй детальний опис для генератора зображень.",placeholder:"Опиши картинку: об’єкт, стиль, світло, кольори та формат..."}
+music:{title:"AI Музика — концепція",desc:"Сформуй ідею пісні, настрій та напрям звучання.",placeholder:"Опиши тему, жанр і настрій майбутньої пісні..."},
+image:{title:"AI Зображення — промпт",desc:"Підготуй детальний опис для генератора зображень.",placeholder:"Опиши картинку: об’єкт, стиль, світло, кольори та формат..."}
 };
 let mode="text";
 document.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>{mode=b.dataset.mode;document.querySelectorAll("[data-mode]").forEach(x=>x.classList.toggle("active",x===b));document.getElementById("tooltitle").textContent=modes[mode].title;document.getElementById("tooldesc").textContent=modes[mode].desc;document.getElementById("prompt").placeholder=modes[mode].placeholder;document.getElementById("output").textContent="Опиши завдання та натисни «Створити»."}));
