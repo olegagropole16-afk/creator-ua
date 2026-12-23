@@ -1,0 +1,125 @@
+const json = (data, status = 200, origin = "*") =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "access-control-allow-origin": origin,
+      "access-control-allow-methods": "GET,POST,OPTIONS",
+      "access-control-allow-headers": "Authorization,Content-Type,Idempotency-Key",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "no-referrer"
+    }
+  });
+
+function allowedOrigin(request, env) {
+  const origin = request.headers.get("Origin") || "";
+  const allowed = (env.ALLOWED_ORIGINS || "").split(",").map(v => v.trim()).filter(Boolean);
+  if (!origin) return "*";
+  if (allowed.length === 0) return "*"; // Development only; set ALLOWED_ORIGINS before production.
+  return allowed.includes(origin) ? origin : null;
+}
+
+async function requireUser(request, env) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
+    return { error: "Authentication is not configured.", status: 503 };
+  }
+  const authorization = request.headers.get("Authorization") || "";
+  if (!authorization.startsWith("Bearer ")) {
+    return { error: "Sign in to continue.", status: 401 };
+  }
+  const response = await fetch(new URL("/auth/v1/user", env.SUPABASE_URL), {
+    headers: {
+      apikey: env.SUPABASE_ANON_KEY,
+      Authorization: authorization
+    }
+  });
+  if (!response.ok) return { error: "Your session is invalid or expired.", status: 401 };
+  const authUser = await response.json();
+  if (!authUser.id) return { error: "Unable to verify account.", status: 401 };
+
+  const id = crypto.randomUUID();
+  await env.DB.prepare(
+    "INSERT INTO users (id, auth_subject, email, created_at) VALUES (?, ?, ?, datetime('now')) ON CONFLICT(auth_subject) DO UPDATE SET email = excluded.email"
+  ).bind(id, authUser.id, authUser.email || null).run();
+
+  const user = await env.DB.prepare(
+    "SELECT id, email FROM users WHERE auth_subject = ?"
+  ).bind(authUser.id).first();
+  await env.DB.prepare(
+    "INSERT OR IGNORE INTO credit_accounts (user_id, balance, updated_at) VALUES (?, 0, datetime('now'))"
+  ).bind(user.id).run();
+  return { user };
+}
+
+async function handle(request, env) {
+  const origin = allowedOrigin(request, env);
+  if (origin === null) return json({ error: "Origin not allowed." }, 403, "null");
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: {
+      "access-control-allow-origin": origin,
+      "access-control-allow-methods": "GET,POST,OPTIONS",
+      "access-control-allow-headers": "Authorization,Content-Type,Idempotency-Key",
+      "access-control-max-age": "86400"
+    }});
+  }
+
+  const url = new URL(request.url);
+  if (request.method === "GET" && url.pathname === "/health") {
+    return json({
+      service: "creator-ua-api",
+      status: "scaffold",
+      databaseConfigured: Boolean(env.DB),
+      authConfigured: Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY),
+      generationEnabled: false,
+      paymentsEnabled: false
+    }, 200, origin);
+  }
+
+  if (request.method === "GET" && url.pathname === "/api/v1/catalog") {
+    return json({
+      products: [
+        { id: "text", label: "Тексти та ідеї", status: env.OPENAI_API_KEY ? "provider_key_present_backend_pending" : "setup_required" },
+        { id: "image", label: "Фото та зображення", status: env.RUNWAYML_API_SECRET ? "provider_key_present_backend_pending" : "setup_required" },
+        { id: "video", label: "AI-відео", status: env.RUNWAYML_API_SECRET ? "provider_key_present_backend_pending" : "setup_required" },
+        { id: "music", label: "AI-музика", status: env.RUNWAYML_API_SECRET ? "provider_key_present_backend_pending" : "setup_required" }
+      ],
+      note: "Catalog preview only. Generation is intentionally disabled until billing, authentication, credit accounting and provider jobs pass end-to-end tests."
+    }, 200, origin);
+  }
+
+  if (request.method === "GET" && (url.pathname === "/api/v1/me" || url.pathname === "/api/v1/credits")) {
+    const auth = await requireUser(request, env);
+    if (auth.error) return json({ error: auth.error }, auth.status, origin);
+    if (url.pathname === "/api/v1/me") {
+      const account = await env.DB.prepare(
+        "SELECT balance, updated_at FROM credit_accounts WHERE user_id = ?"
+      ).bind(auth.user.id).first();
+      return json({ user: auth.user, credits: account?.balance ?? 0 }, 200, origin);
+    }
+    const ledger = await env.DB.prepare(
+      "SELECT id, amount, entry_type, reference_id, description, created_at FROM credit_ledger WHERE user_id = ? ORDER BY created_at DESC LIMIT 100"
+    ).bind(auth.user.id).all();
+    return json({ entries: ledger.results || [] }, 200, origin);
+  }
+
+  if (request.method === "POST" && url.pathname === "/api/v1/generations") {
+    return json({
+      error: "Generation is not enabled yet.",
+      message: "The production job queue, provider adapters, credit reservation and refund tests must be completed before accepting paid requests."
+    }, 503, origin);
+  }
+
+  return json({ error: "Not found." }, 404, origin);
+}
+
+export default {
+  async fetch(request, env) {
+    try {
+      return await handle(request, env);
+    } catch (error) {
+      // Never return provider keys, tokens, or stack traces to clients.
+      return json({ error: "Internal server error." }, 500);
+    }
+  }
+};
