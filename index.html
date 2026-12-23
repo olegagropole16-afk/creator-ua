@@ -123,7 +123,7 @@ function applyLocale(lang){
  t.side.forEach((v,i)=>set("[data-mode='"+["text","social","idea","image","video","music"][i]+"']",v));
  set(".fieldlabel",t.task);
  t.quick.forEach((v,i)=>set(".quick button:nth-child("+(i+1)+")",v));
- set("#prompt","");document.querySelector("#prompt").placeholder=t.placeholder;
+ document.querySelector("#prompt").placeholder=t.placeholder;
  t.tones.forEach((v,i)=>{const el=document.querySelector("#tone").options[i];if(el)el.textContent=v;});
  set("#generate",t.generate);set("#output",t.output);set("#copyoutput",t.copy);set("#downloadoutput",t.save);set("#clearoutput",t.clear);set("#studio .notice",t.demo);
  set("#plans h2",t.plansTitle);set("#plans .secthead p",t.plansSub);
