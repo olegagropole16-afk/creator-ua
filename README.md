@@ -29,6 +29,7 @@ python3 -m http.server 8000
 
 - [Архітектура платформи](docs/ARCHITECTURE.md)
 - [AI-провайдери, платежі та кредитна модель](docs/PROVIDERS_BILLING.md)
+- [Проста інструкція для iPhone українською](docs/INSTRUCTION_IPHONE_UA.md)
 - [Контрольний список запуску](docs/LAUNCH_CHECKLIST.md)
 - [Шаблон змінних середовища](.env.example)
 
