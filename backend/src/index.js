@@ -1,8 +1,10 @@
 import {generateText, textInput} from "./text-provider.js";
 
-function canPreview(env,user) {
-  return Boolean(env.OPENAI_API_KEY && env.OPENAI_TEXT_MODEL &&
-    user.id && user.id === env.TEXT_PREVIEW_USER_ID);
+async function canPreview(env,user) {
+  if (!user.id || !env.OPENAI_API_KEY || !env.OPENAI_TEXT_MODEL || !env.TEXT_PREVIEW_ID_HASH) return false;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(user.id));
+  const hex = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,"0")).join("");
+  return hex === env.TEXT_PREVIEW_ID_HASH;
 }
 
 // One private pilot, three attempts total, including failed requests.
@@ -14,7 +16,7 @@ async function preview(request,env,origin) {
   if (!size || size > 16384) return fail(413);
   const auth = await requireUser(request,env);
   if (auth.error) return fail(auth.status);
-  if (!canPreview(env,auth.user)) return fail(403);
+  if (!(await canPreview(env,auth.user))) return fail(403);
   let input;
   try {
     const {prompt,language} = await request.json();
@@ -118,7 +120,7 @@ async function handle(request, env) {
     return json({
       service: "creator-ua-api",
       status: "scaffold",
-      textPreviewVersion: 1,
+      textPreviewVersion: 2,
       databaseConfigured: Boolean(env.DB),
       authConfigured: Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY),
       generationEnabled: false,
@@ -145,7 +147,7 @@ async function handle(request, env) {
       const account = await env.DB.prepare(
         "SELECT balance, updated_at FROM credit_accounts WHERE user_id = ?"
       ).bind(auth.user.id).first();
-      return json({ user: auth.user, credits: account?.balance ?? 0, textPreview: canPreview(env,auth.user) }, 200, origin);
+      return json({ user: auth.user, credits: account?.balance ?? 0, textPreview: await canPreview(env,auth.user) }, 200, origin);
     }
     const ledger = await env.DB.prepare(
       "SELECT id, amount, entry_type, reference_id, description, created_at FROM credit_ledger WHERE user_id = ? ORDER BY created_at DESC LIMIT 100"
