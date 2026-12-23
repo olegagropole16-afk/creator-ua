@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: "22"
       - name: Run backend safety tests
-        run: node --test backend/test/*.test.js
+        run: node --test backend/test/*.test.js frontend/test/*.test.js
       - name: Check frontend files
         run: |
           test -s index.html
