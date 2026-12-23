@@ -24,6 +24,9 @@ async function requireUser(request, env) {
   if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
     return { error: "Authentication is not configured.", status: 503 };
   }
+  if (!env.DB) {
+    return { error: "Database is not configured.", status: 503 };
+  }
   const authorization = request.headers.get("Authorization") || "";
   if (!authorization.startsWith("Bearer ")) {
     return { error: "Sign in to continue.", status: 401 };
