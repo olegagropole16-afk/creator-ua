@@ -29,13 +29,14 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 @media(max-width:1050px){.plans{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.help,.plans{grid-template-columns:1fr}.top{height:auto;min-height:65px;padding:10px 0}.nav{flex-wrap:wrap;gap:8px}.navright{margin-left:auto}.brand{white-space:nowrap}.navright a{display:none}.links{display:flex;width:100%;order:3;gap:18px;justify-content:space-between}.links a{font-size:12px}.side{max-width:100%}.studio{min-width:0;grid-template-columns:minmax(0,1fr)}section[id]{scroll-margin-top:108px}.lang{max-width:145px}.hero{padding-top:32px}.plan .price{font-size:32px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+@media(max-width:600px){.navright a.account-link{display:inline-flex;white-space:nowrap;text-decoration:none}.navright .lang{max-width:110px}.navright{gap:6px}.navright .account-link{padding:9px 10px;font-size:12px}.nav{gap:6px}.brand{font-size:12px}.brand .logo{width:32px;height:32px}}
 </style>
 </head>
 <body>
 <header class="top"><div class="wrap nav">
 <a class="brand" href="#"><span class="logo">✦</span><span>КРЕАТОР <span style="color:#91baff">UA</span></span></a>
 <nav class="links"><a href="#tools">Можливості</a><a href="#studio">Студія</a><a href="#plans">Тарифи</a><a href="#help">Допомога</a></nav>
-<div class="navright"><select class="lang" id="lang" aria-label="Interface language" title="Choose language"><option value="uk">🇺🇦 Українська</option><option value="en">🇬🇧 English</option><option value="pl">🇵🇱 Polski</option><option value="es">🇪🇸 Español</option><option value="de">🇩🇪 Deutsch</option><option value="fr">🇫🇷 Français</option></select><a href="#studio" class="btn">Почати безкоштовно ↗</a></div>
+<div class="navright"><select class="lang" id="lang" aria-label="Interface language" title="Choose language"><option value="uk">🇺🇦 Українська</option><option value="en">🇬🇧 English</option><option value="pl">🇵🇱 Polski</option><option value="es">🇪🇸 Español</option><option value="de">🇩🇪 Deutsch</option><option value="fr">🇫🇷 Français</option></select><a href="/account" class="btn account-link">Кабінет</a></div>
 </div></header>
 <main>
 <section class="wrap hero">
@@ -129,7 +130,7 @@ function applyLocale(lang){
  document.title=lang==="uk"?"КРЕАТОР UA — AI Creative Studio":"KREATOR UA — AI Creative Studio";
  const set=(sel,val,html=false)=>{const el=root.querySelector(sel);if(el){if(html)el.innerHTML=val;else el.textContent=val;}};
  t.nav.forEach((v,i)=>set(".links a:nth-child("+(i+1)+")",v));
- set(".navright a.btn",extra[lang].tryDemo+" ↗");set(".hero h1",t.heroTitle,true);set(".hero .lead",t.lead);
+ set(".navright a.btn",({uk:"Кабінет",en:"Account",pl:"Konto",es:"Cuenta",de:"Konto",fr:"Compte"})[lang]||"Account");set(".hero h1",t.heroTitle,true);set(".hero .lead",t.lead);
  set(".heroactions a:nth-child(1)",t.tryStudio);set(".heroactions a:nth-child(2)",t.features);set(".hero .micro",t.audience);
  set(".promptbox small",t.ideaLabel);set(".promptbox p",t.mockIdea);set(".resultmock strong",t.mockResult);
  set("#tools h2",t.toolsTitle);set("#tools .secthead p",t.toolsSub);

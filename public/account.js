@@ -1,0 +1,131 @@
+"use strict";
+const languages={"uk":{"back":"На головну","heading":"Особистий кабінет","intro":"Вхід до КРЕАТОР UA через електронну пошту.","login":"Увійти","signup":"Реєстрація","email":"Електронна пошта","password":"Пароль","forgot":"Забули пароль?","newPassword":"Новий пароль (мінімум 8 символів)","save":"Зберегти пароль","credits":"Кредити","pending":"Кредитна система ще налаштовується. Покупки недоступні.","studio":"Перейти до студії","logout":"Вийти","loading":"Зачекайте…","invalid":"Не вдалося увійти. Перевірте пошту, пароль та підтвердження адреси.","checkEmail":"Перевірте електронну пошту для підтвердження реєстрації.","resetSent":"Якщо акаунт існує, на пошту надійде посилання для відновлення.","updated":"Пароль оновлено.","signedIn":"Ви увійшли.","signedOut":"Ви вийшли.","error":"Не вдалося виконати дію. Спробуйте пізніше.","reset":"Відновлення пароля","send":"Надіслати посилання","recoveryHeading":"Новий пароль","unavailable":"Сервіс авторизації тимчасово недоступний.","weak":"Оберіть пароль від 8 символів.","confirm":"Підтвердьте електронну пошту.","rate":"Забагато спроб. Спробуйте пізніше.","profileHeading":"Ваш акаунт"},"en":{"back":"Home","heading":"Your account","intro":"Sign in to KREATOR UA with your email.","login":"Sign in","signup":"Create account","email":"Email","password":"Password","forgot":"Forgot password?","newPassword":"New password (at least 8 characters)","save":"Save password","credits":"Credits","pending":"Credits are being set up. Purchases are unavailable.","studio":"Open studio","logout":"Sign out","loading":"Please wait…","invalid":"Unable to sign in. Check your email, password and email confirmation.","checkEmail":"Check your email to confirm your registration.","resetSent":"If an account exists, you will receive a password reset email.","updated":"Password updated.","signedIn":"Signed in.","signedOut":"Signed out.","error":"Unable to complete the action. Try again later.","reset":"Reset password","send":"Send link","recoveryHeading":"New password","unavailable":"The sign-in service is temporarily unavailable.","weak":"Choose a password of at least 8 characters.","confirm":"Confirm your email address.","rate":"Too many attempts. Try again later.","profileHeading":"Your profile"},"pl":{"back":"Strona główna","heading":"Twoje konto","intro":"Zaloguj się do KREATOR UA przez e-mail.","login":"Zaloguj się","signup":"Utwórz konto","email":"E-mail","password":"Hasło","forgot":"Nie pamiętasz hasła?","newPassword":"Nowe hasło (min. 8 znaków)","save":"Zapisz hasło","credits":"Kredyty","pending":"System kredytów jest w konfiguracji. Zakupy niedostępne.","studio":"Otwórz studio","logout":"Wyloguj się","loading":"Proszę czekać…","invalid":"Nie można się zalogować. Sprawdź e-mail, hasło i potwierdzenie adresu.","checkEmail":"Sprawdź pocztę, aby potwierdzić rejestrację.","resetSent":"Jeśli konto istnieje, otrzymasz link do resetowania hasła.","updated":"Hasło zmienione.","signedIn":"Zalogowano.","signedOut":"Wylogowano.","error":"Nie udało się. Spróbuj ponownie później.","reset":"Reset hasła","send":"Wyślij link","recoveryHeading":"Nowe hasło","unavailable":"Usługa logowania jest chwilowo niedostępna.","weak":"Wybierz hasło o długości minimum 8 znaków.","confirm":"Potwierdź adres e-mail.","rate":"Za dużo prób. Spróbuj później.","profileHeading":"Twój profil"},"es":{"back":"Inicio","heading":"Tu cuenta","intro":"Accede a KREATOR UA con tu correo.","login":"Iniciar sesión","signup":"Crear cuenta","email":"Correo electrónico","password":"Contraseña","forgot":"¿Olvidaste la contraseña?","newPassword":"Nueva contraseña (mínimo 8 caracteres)","save":"Guardar contraseña","credits":"Créditos","pending":"Estamos configurando los créditos. Compras no disponibles.","studio":"Abrir estudio","logout":"Cerrar sesión","loading":"Espera…","invalid":"No se pudo iniciar sesión. Comprueba tu correo, contraseña y confirmación.","checkEmail":"Revisa tu correo para confirmar el registro.","resetSent":"Si existe la cuenta, recibirás un enlace para restablecer la contraseña.","updated":"Contraseña actualizada.","signedIn":"Sesión iniciada.","signedOut":"Sesión cerrada.","error":"No se pudo completar. Inténtalo más tarde.","reset":"Restablecer contraseña","send":"Enviar enlace","recoveryHeading":"Nueva contraseña","unavailable":"El servicio de acceso no está disponible temporalmente.","weak":"Elige una contraseña de al menos 8 caracteres.","confirm":"Confirma tu correo.","rate":"Demasiados intentos. Inténtalo más tarde.","profileHeading":"Tu perfil"},"de":{"back":"Startseite","heading":"Dein Konto","intro":"Melde dich bei KREATOR UA per E-Mail an.","login":"Anmelden","signup":"Konto erstellen","email":"E-Mail","password":"Passwort","forgot":"Passwort vergessen?","newPassword":"Neues Passwort (mind. 8 Zeichen)","save":"Passwort speichern","credits":"Credits","pending":"Das Creditsystem wird eingerichtet. Käufe sind noch nicht möglich.","studio":"Studio öffnen","logout":"Abmelden","loading":"Bitte warten…","invalid":"Anmeldung fehlgeschlagen. Prüfe E-Mail, Passwort und Bestätigung.","checkEmail":"Prüfe dein Postfach, um die Registrierung zu bestätigen.","resetSent":"Wenn ein Konto besteht, erhältst du einen Link zum Zurücksetzen.","updated":"Passwort aktualisiert.","signedIn":"Angemeldet.","signedOut":"Abgemeldet.","error":"Aktion fehlgeschlagen. Versuche es später erneut.","reset":"Passwort zurücksetzen","send":"Link senden","recoveryHeading":"Neues Passwort","unavailable":"Der Anmeldedienst ist vorübergehend nicht verfügbar.","weak":"Wähle ein Passwort mit mindestens 8 Zeichen.","confirm":"Bestätige deine E-Mail-Adresse.","rate":"Zu viele Versuche. Versuche es später erneut.","profileHeading":"Dein Profil"},"fr":{"back":"Accueil","heading":"Ton compte","intro":"Connecte-toi à KREATOR UA par e-mail.","login":"Se connecter","signup":"Créer un compte","email":"Adresse e-mail","password":"Mot de passe","forgot":"Mot de passe oublié ?","newPassword":"Nouveau mot de passe (8 caractères minimum)","save":"Enregistrer le mot de passe","credits":"Crédits","pending":"Le système de crédits est en cours de configuration. Achats indisponibles.","studio":"Ouvrir le studio","logout":"Se déconnecter","loading":"Patiente…","invalid":"Connexion impossible. Vérifie ton e-mail, mot de passe et confirmation.","checkEmail":"Vérifie tes e-mails pour confirmer ton inscription.","resetSent":"Si un compte existe, tu recevras un lien de réinitialisation.","updated":"Mot de passe mis à jour.","signedIn":"Connecté.","signedOut":"Déconnecté.","error":"Impossible de terminer. Réessaie plus tard.","reset":"Réinitialiser le mot de passe","send":"Envoyer le lien","recoveryHeading":"Nouveau mot de passe","unavailable":"Le service de connexion est temporairement indisponible.","weak":"Choisis un mot de passe d'au moins 8 caractères.","confirm":"Confirme ton adresse e-mail.","rate":"Trop de tentatives. Réessaie plus tard.","profileHeading":"Ton profil"}};
+let lang=(navigator.language||"uk").split("-")[0];
+try { lang=localStorage.getItem("creator-ua-language")||lang; } catch {}
+if(!Object.hasOwn(languages,lang))lang="uk";
+const t=languages[lang], $=id=>document.getElementById(id);
+document.documentElement.lang=lang;
+document.querySelectorAll("[data-i]").forEach(el=>el.textContent=t[el.dataset.i]);
+document.title="КРЕАТОР UA — "+t.heading;
+const showStatus=(key="",error=false)=>{$("status").textContent=t[key]||"";$("status").classList.toggle("error",error);};
+let mode="login", client, busy=false, recovering=false, revision=0;
+const redirectTo=location.origin+"/account";
+const initialHash=new URLSearchParams(location.hash.slice(1));
+const callbackError=initialHash.has("error")||initialHash.has("error_description");
+function showMode(next){
+  mode=next;
+  $("auth").hidden=false;$("profile").hidden=true;$("recovery").hidden=true;
+  $("heading").textContent=next==="reset"?t.reset:t.heading;
+  const reset=next==="reset";
+  $("loginTab").setAttribute("aria-pressed",String(next==="login"));
+  $("signupTab").setAttribute("aria-pressed",String(next==="signup"));
+  $("passwordField").hidden=reset;$("password").required=!reset;
+  $("password").autocomplete=next==="signup"?"new-password":"current-password";
+  $("password").minLength=next==="signup"?8:1;
+  $("password").value="";
+  $("submit").textContent=t[reset?"send":next];
+  $("forgot").hidden=reset;$("returnLogin").hidden=!reset;
+}
+function lock(value){busy=value;document.querySelectorAll("button").forEach(b=>b.disabled=value);}
+function errorKey(error,fallback="error"){
+  if(error?.status===429||["over_email_send_rate_limit","over_request_rate_limit"].includes(error?.code))return "rate";
+  if(error?.code==="email_not_confirmed")return "confirm";
+  if(error?.code==="weak_password")return "weak";
+  return fallback;
+}
+function showRecovery(){
+  recovering=true;revision++;
+  $("auth").hidden=true;$("profile").hidden=true;$("recovery").hidden=false;$("heading").textContent=t.recoveryHeading;
+  showStatus();
+}
+async function showSession(session){
+  const own=++revision;
+  if(!session){recovering=false;showMode("login");return;}
+  if(recovering)return;
+  $("auth").hidden=true;$("profile").hidden=true;$("recovery").hidden=true;
+  showStatus("loading");
+  try{
+    // A browser-stored session is not sufficient to claim a verified identity.
+    const {data,error}=await client.auth.getUser();
+    if(own!==revision||recovering)return;
+    if(error||!data.user){showMode("login");showStatus("invalid",true);return;}
+    $("heading").textContent=t.profileHeading;
+    $("profileEmail").textContent=data.user.email||"—";
+    $("balance").textContent="—";$("balanceNote").hidden=false;
+    $("profile").hidden=false;showStatus("signedIn");
+    const response=await fetch("/api/v1/me",{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});
+    if(own!==revision||response.status!==200)return;
+    const profile=await response.json();
+    if(own===revision&&Number.isSafeInteger(profile.credits)&&profile.credits>=0)$("balance").textContent=String(profile.credits);
+  }catch{
+    if(own===revision&&$("profile").hidden){showMode("login");showStatus("unavailable",true);}
+  }
+}
+$("loginTab").onclick=()=>{showMode("login");showStatus();};
+$("signupTab").onclick=()=>{showMode("signup");showStatus();};
+$("forgot").onclick=()=>{showMode("reset");showStatus();};
+$("returnLogin").onclick=()=>{showMode("login");showStatus();};
+$("authForm").onsubmit=async event=>{
+  event.preventDefault();if(busy||!client)return;
+  const email=$("email").value.trim(), password=$("password").value;
+  if(mode==="signup"&&password.length<8){showStatus("weak",true);return;}
+  const current=mode;
+  lock(true);showStatus("loading");
+  try{
+    if(current==="reset"){
+      const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo});
+      showStatus(error?errorKey(error):"resetSent",Boolean(error));
+    }else if(current==="signup"){
+      const {data,error}=await client.auth.signUp({email,password,options:{emailRedirectTo:redirectTo}});
+      if(error)showStatus(errorKey(error),true);
+      else if(!data.session){showMode("login");showStatus("checkEmail");}
+      else await showSession(data.session);
+    }else{
+      const {data,error}=await client.auth.signInWithPassword({email,password});
+      if(error)showStatus(errorKey(error,"invalid"),true);
+      else await showSession(data.session);
+    }
+  }catch{showStatus("unavailable",true);}finally{$("password").value="";lock(false);}
+};
+$("recovery").onsubmit=async event=>{
+  event.preventDefault();if(busy||!client||!recovering)return;
+  const password=$("newPassword").value;
+  if(password.length<8){showStatus("weak",true);return;}
+  lock(true);showStatus("loading");
+  try{
+    const {error}=await client.auth.updateUser({password});
+    if(error){showStatus(errorKey(error),true);return;}
+    recovering=false;
+    const {data}=await client.auth.getSession();
+    await showSession(data.session);showStatus("updated");
+  }catch{showStatus("unavailable",true);}finally{$("newPassword").value="";lock(false);}
+};
+$("logout").onclick=async ()=>{
+  if(busy||!client)return;lock(true);
+  try{
+    const {error}=await client.auth.signOut({scope:"local"});
+    if(error){showStatus("error",true);return;}
+    revision++;showMode("login");showStatus("signedOut");
+  }catch{showStatus("unavailable",true);}finally{lock(false);}
+};
+(async()=>{
+  showStatus("loading");
+  try{
+    if(!window.supabase?.createClient)throw Error("SDK unavailable");
+    client=window.supabase.createClient("https://motjgrcobujzfhjbfgkg.supabase.co","sb_publishable_yvS_0a2LKo7MTWI9Qqa6XA_ZpQkqjRv",{
+      auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"implicit"}
+    });
+    client.auth.onAuthStateChange((event,session)=>{
+      // Do not await any other SDK auth method inside this callback.
+      if(event==="PASSWORD_RECOVERY"){showRecovery();return;}
+      if(event==="SIGNED_OUT"){revision++;recovering=false;showMode("login");return;}
+      if(event==="SIGNED_IN"&&!busy&&!recovering)setTimeout(()=>{if(!busy&&!recovering)showSession(session);},0);
+    });
+    const {data,error}=await client.auth.getSession();
+    if(recovering)return;
+    if(error||callbackError){showMode("login");showStatus("invalid",true);}
+    else if(initialHash.get("type")==="recovery"&&data.session)showRecovery();
+    else if(data.session)await showSession(data.session);
+    else {showMode("login");showStatus();}
+  }catch{showStatus("unavailable",true);}
+})();

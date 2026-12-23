@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080b14">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0; style-src 'self'; connect-src 'self' https://motjgrcobujzfhjbfgkg.supabase.co; img-src 'self'; base-uri 'none'; form-action 'self'">
+<title>КРЕАТОР UA — Особистий кабінет</title>
+<link rel="stylesheet" href="/account.css">
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
+<script defer src="/account.js"></script>
+</head>
+<body>
+<header><a class="brand" href="/"><span class="logo">✦</span> КРЕАТОР <span>UA</span></a><a href="/" data-i="back">На головну</a></header>
+<main>
+<section class="card">
+<h1 id="heading">Особистий кабінет</h1>
+<p class="muted" data-i="intro">Вхід до КРЕАТОР UA через електронну пошту.</p>
+<p id="status" role="status" aria-live="polite">Завантаження…</p>
+<div id="auth" hidden>
+<div class="tabs" aria-label="Account">
+<button type="button" id="loginTab" data-i="login" aria-pressed="true">Увійти</button>
+<button type="button" id="signupTab" data-i="signup" aria-pressed="false">Реєстрація</button>
+</div>
+<form id="authForm">
+<label><span data-i="email">Електронна пошта</span><input id="email" type="email" autocomplete="email" required maxlength="254"></label>
+<label id="passwordField"><span data-i="password">Пароль</span><input id="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+<button type="submit" id="submit" class="primary" data-i="login">Увійти</button>
+<button type="button" id="forgot" class="link" data-i="forgot">Забули пароль?</button>
+<button type="button" id="returnLogin" class="link" data-i="login" hidden>Увійти</button>
+</form>
+</div>
+<form id="recovery" hidden>
+<label><span data-i="newPassword">Новий пароль (мінімум 8 символів)</span><input id="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+<button class="primary" type="submit" data-i="save">Зберегти пароль</button>
+</form>
+<div id="profile" hidden>
+<div class="profile"><span data-i="email">Електронна пошта</span><strong id="profileEmail"></strong></div>
+<div class="profile"><span data-i="credits">Кредити</span><strong id="balance">—</strong></div>
+<p class="muted" id="balanceNote" data-i="pending">Кредитна система ще налаштовується. Покупки недоступні.</p>
+<a href="/#studio" class="primary" data-i="studio">Перейти до студії</a>
+<button type="button" id="logout" class="link" data-i="logout">Вийти</button>
+</div>
+<noscript>Увімкніть JavaScript, щоб увійти. Enable JavaScript to sign in.</noscript>
+</section>
+</main>
+</body></html>

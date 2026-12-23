@@ -11,3 +11,9 @@ run_worker_first = ["/api/*", "/health"]
 
 # Bind the existing D1 database here only after its real ID is confirmed.
 # AI provider credentials belong in Cloudflare Secrets, never in this file.
+
+# Supabase public project configuration (publishable key, NOT a secret).
+[vars]
+SUPABASE_URL = "https://motjgrcobujzfhjbfgkg.supabase.co"
+SUPABASE_ANON_KEY = "sb_publishable_yvS_0a2LKo7MTWI9Qqa6XA_ZpQkqjRv"
+ALLOWED_ORIGINS = "https://creator-ua.olegagropole16.workers.dev"
