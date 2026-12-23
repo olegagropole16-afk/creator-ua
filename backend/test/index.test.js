@@ -147,3 +147,26 @@ test("credit ledger migration applies signed balance deltas and prevents negativ
   assert.match(migration, /BEFORE UPDATE ON credit_ledger/);
   assert.match(migration, /BEFORE DELETE ON credit_ledger/);
 });
+
+
+test("profile and credits endpoints return a clear setup error when auth is not configured", async () => {
+  for (const path of ["/api/v1/me", "/api/v1/credits"]) {
+    const response = await worker.fetch(request(path), {});
+    const body = await response.json();
+    assert.equal(response.status, 503);
+    assert.match(body.error, /Authentication is not configured/i);
+  }
+});
+
+test("profile and credits endpoints return a clear setup error when database binding is missing", async () => {
+  const env = {
+    SUPABASE_URL: "https://auth.example.test",
+    SUPABASE_ANON_KEY: "public-test-key"
+  };
+  for (const path of ["/api/v1/me", "/api/v1/credits"]) {
+    const response = await worker.fetch(request(path), env);
+    const body = await response.json();
+    assert.equal(response.status, 503);
+    assert.match(body.error, /Database is not configured/i);
+  }
+});
