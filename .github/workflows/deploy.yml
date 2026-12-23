@@ -26,7 +26,7 @@ jobs:
         run: node --test backend/test/*.test.js frontend/test/*.test.js
       - name: Check frontend files
         run: |
-          test -s index.html
+          test -s public/index.html
           test -s README.md
           echo "Frontend entry point and README are present."
       - name: Package website
@@ -34,8 +34,9 @@ jobs:
         with:
           name: creator-ua-website
           path: |
-            index.html
+            public/
             README.md
             docs/
           if-no-files-found: error
           retention-days: 7
+

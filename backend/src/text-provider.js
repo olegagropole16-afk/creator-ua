@@ -1,0 +1,34 @@
+// Server-only adapter. This module is deliberately not reachable from a public
+// generation endpoint until authentication, quota and credit safeguards pass.
+const languages = { uk:"Ukrainian", en:"English", pl:"Polish", es:"Spanish", de:"German", fr:"French" };
+const purposes = { text:"write the requested text", social:"draft the social media content", idea:"develop concrete creative ideas", image:"write an image generation prompt (not an image)", video:"write a video script (not a video)", music:"draft a music concept or lyrics (not an audio file)" };
+const tones = ["creative","professional","friendly","energetic"];
+
+export function textInput({prompt, mode="text", language="en", tone="creative"}={}) {
+  if (typeof prompt !== "string" || prompt.trim().length < 3 || prompt.length > 4000) throw new Error("Invalid prompt");
+  if (!Object.hasOwn(purposes,mode) || !Object.hasOwn(languages,language) || !tones.includes(tone)) throw new Error("Invalid setting");
+  return {prompt:prompt.trim(),mode,language,tone};
+}
+
+export async function generateText(env, input, fetcher=fetch) {
+  const cleaned=textInput(input);
+  if (!env.OPENAI_API_KEY || !env.OPENAI_TEXT_MODEL) throw new Error("Provider not configured");
+  const response=await fetcher("https://api.openai.com/v1/responses",{
+    method:"POST",
+    headers:{Authorization:"Bearer "+env.OPENAI_API_KEY,"Content-Type":"application/json"},
+    signal:AbortSignal.timeout(30000),
+    body:JSON.stringify({
+      model:env.OPENAI_TEXT_MODEL,
+      instructions:"You are a creative writing assistant. "+purposes[cleaned.mode]+". Use "+languages[cleaned.language]+" and a "+cleaned.tone+" tone. Avoid inventing factual claims.",
+      input:cleaned.prompt,
+      max_output_tokens:600,
+      store:false
+    })
+  });
+  if (!response.ok) throw new Error("Provider request failed");
+  const data=await response.json();
+  if (data.status!=="completed") throw new Error("Provider response incomplete");
+  const text=(data.output||[]).filter(x=>x.type==="message"&&x.role==="assistant").flatMap(x=>x.content||[]).filter(x=>x.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join("\n").trim();
+  if(!text)throw new Error("No text returned");
+  return {text,usage:{inputTokens:data.usage?.input_tokens??null,outputTokens:data.usage?.output_tokens??null}};
+}

@@ -4,6 +4,7 @@ const json = (data, status = 200, origin = "*") =>
     headers: {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
+      "vary": "Origin",
       "access-control-allow-origin": origin,
       "access-control-allow-methods": "GET,POST,OPTIONS",
       "access-control-allow-headers": "Authorization,Content-Type,Idempotency-Key",
@@ -16,6 +17,7 @@ function allowedOrigin(request, env) {
   const origin = request.headers.get("Origin") || "";
   const allowed = (env.ALLOWED_ORIGINS || "").split(",").map(v => v.trim()).filter(Boolean);
   if (!origin) return "*";
+  if (origin === new URL(request.url).origin) return origin;
   if (allowed.length === 0) return null; // Fail closed for browser origins until an explicit allow-list is configured.
   return allowed.includes(origin) ? origin : null;
 }
@@ -167,3 +169,4 @@ export default {
     }
   }
 };
+
