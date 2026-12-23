@@ -103,6 +103,47 @@ async function handle(request, env) {
     return json({ entries: ledger.results || [] }, 200, origin);
   }
 
+  if (request.method === "POST" && url.pathname === "/api/v1/generations/validate") {
+    if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+      return json({ error: "Content-Type must be application/json." }, 415, origin);
+    }
+    const declaredLength = Number(request.headers.get("content-length") || 0);
+    if (declaredLength > 16384) {
+      return json({ error: "Request is too large. Maximum size is 16 KB." }, 413, origin);
+    }
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 16384) {
+      return json({ error: "Request is too large. Maximum size is 16 KB." }, 413, origin);
+    }
+    let input;
+    try {
+      input = JSON.parse(rawBody);
+    } catch {
+      return json({ error: "Request body must be valid JSON." }, 400, origin);
+    }
+    const allowedTypes = ["text", "image", "video", "music"];
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+      return json({ error: "Request body must be a JSON object." }, 400, origin);
+    }
+    if (!allowedTypes.includes(input.type)) {
+      return json({ error: "Unsupported generation type." , allowedTypes }, 400, origin);
+    }
+    if (typeof input.prompt !== "string" || input.prompt.trim().length < 3) {
+      return json({ error: "Prompt must contain at least 3 characters." }, 400, origin);
+    }
+    if (input.prompt.length > 4000) {
+      return json({ error: "Prompt must not exceed 4000 characters." }, 400, origin);
+    }
+    return json({
+      valid: true,
+      type: input.type,
+      promptLength: input.prompt.trim().length,
+      generationEnabled: false,
+      estimatedCredits: null,
+      message: "Request format is valid. Live generation remains disabled until billing and provider safeguards are complete."
+    }, 200, origin);
+  }
+
   if (request.method === "POST" && url.pathname === "/api/v1/generations") {
     return json({
       error: "Generation is not enabled yet.",
