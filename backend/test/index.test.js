@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import worker from "../src/index.js";
 
 const request = (path, options = {}) =>
@@ -135,4 +136,14 @@ test("generation validation enforces a 16 KB request body limit", async () => {
     body: JSON.stringify({ type: "text", prompt: "x".repeat(17000) })
   }), {});
   assert.equal(response.status, 413);
+});
+
+
+test("credit ledger migration applies signed balance deltas and prevents negative balances", () => {
+  const migration = readFileSync(new URL("../migrations/0002_credit_ledger_triggers.sql", import.meta.url), "utf8");
+  assert.match(migration, /AFTER INSERT ON credit_ledger/);
+  assert.match(migration, /balance = balance \+ NEW\.amount/);
+  assert.match(migration, /RAISE\(ABORT, 'insufficient credits'\)/);
+  assert.match(migration, /BEFORE UPDATE ON credit_ledger/);
+  assert.match(migration, /BEFORE DELETE ON credit_ledger/);
 });
