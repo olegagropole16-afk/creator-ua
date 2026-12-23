@@ -16,7 +16,7 @@
 <header class="top"><div class="wrap nav">
 <a class="brand" href="#"><span class="logo">✦</span><span>КРЕАТОР <span style="color:#91baff">UA</span></span></a>
 <nav class="links"><a href="#tools">Можливості</a><a href="#studio">Студія</a><a href="#plans">Тарифи</a></nav>
-<div class="navright"><button class="lang" id="lang">UA</button><a href="#studio"><button class="btn">Почати безкоштовно ↗</button></a></div>
+<div class="navright"><button class="lang" id="lang" type="button" aria-label="Мова інтерфейсу">UA</button><a href="#studio"><button class="btn">Почати безкоштовно ↗</button></a></div>
 </div></header>
 <main>
 <section class="wrap hero">
@@ -83,6 +83,6 @@ document.querySelectorAll("[data-example]").forEach(b=>b.addEventListener("click
 document.getElementById("copyoutput").addEventListener("click",async()=>{const value=document.getElementById("output").textContent;try{await navigator.clipboard.writeText(value);document.getElementById("statusline").textContent="Скопійовано в буфер обміну.";}catch(e){document.getElementById("statusline").textContent="Не вдалося скопіювати автоматично — виділи текст і скопіюй вручну."; }});
 document.getElementById("downloadoutput").addEventListener("click",()=>{const blob=new Blob([document.getElementById("output").textContent],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="creator-ua-result.txt";a.click();URL.revokeObjectURL(url);document.getElementById("statusline").textContent="Файл підготовлено для збереження."});
 document.getElementById("clearoutput").addEventListener("click",()=>{document.getElementById("prompt").value="";document.getElementById("output").textContent="Тут з'явиться результат демо-генерації.";document.getElementById("statusline").textContent="Поле очищено.";});
-document.getElementById("lang").addEventListener("click",()=>{const b=document.getElementById("lang");b.textContent=b.textContent==="UA"?"EN":"UA";alert("Англійська локалізація буде додана в наступній версії. / English localization is coming in the next version.");});
+document.getElementById("lang").addEventListener("click",()=>{document.getElementById("statusline").textContent="Інтерфейс поки доступний українською. Англійська версія готується.";document.getElementById("studio").scrollIntoView({behavior:"smooth",block:"center"});});
 </script>
 </body></html>
