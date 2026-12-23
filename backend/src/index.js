@@ -16,7 +16,7 @@ function allowedOrigin(request, env) {
   const origin = request.headers.get("Origin") || "";
   const allowed = (env.ALLOWED_ORIGINS || "").split(",").map(v => v.trim()).filter(Boolean);
   if (!origin) return "*";
-  if (allowed.length === 0) return "*"; // Development only; set ALLOWED_ORIGINS before production.
+  if (allowed.length === 0) return null; // Fail closed for browser origins until an explicit allow-list is configured.
   return allowed.includes(origin) ? origin : null;
 }
 
