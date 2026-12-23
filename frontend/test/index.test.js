@@ -25,7 +25,7 @@ test("frontend declares Ukrainian and a mobile viewport", () => {
   const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
   assert.match(html, /<html lang="uk">/);
   assert.match(html, /name="viewport"[^>]*width=device-width/);
-  assert.match(html, /@media\\s*\\(max-width:\\s*520px\\)/);
+  assert.match(html, /@media\s*\(max-width:\s*520px\)/);
 });
 
 test("demo generation is clearly disclosed as local, not live AI", () => {
@@ -37,8 +37,8 @@ test("demo generation is clearly disclosed as local, not live AI", () => {
 
 test("user prompt is rendered as text rather than injected as HTML", () => {
   const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
-  assert.match(html, /out\\.textContent\\s*=\\s*makeDraft/);
-  assert.doesNotMatch(html, /out\\.innerHTML\\s*=\\s*makeDraft/);
+  assert.match(html, /out\.textContent\s*=\s*makeDraft/);
+  assert.doesNotMatch(html, /out\.innerHTML\s*=\s*makeDraft/);
 });
 
 test("language control does not falsely claim the interface switched to English", () => {
