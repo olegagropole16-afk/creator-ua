@@ -9,7 +9,12 @@ directory = "./public"
 binding = "ASSETS"
 run_worker_first = ["/api/*", "/health"]
 
-# Bind the existing D1 database here only after its real ID is confirmed.
+[[d1_databases]]
+binding = "DB"
+database_name = "creator-ua-db"
+database_id = "d2a05558-3d83-42a4-81f6-0f914a520524"
+migrations_dir = "backend/migrations"
+
 # AI provider credentials belong in Cloudflare Secrets, never in this file.
 
 # Supabase public project configuration (publishable key, NOT a secret).
