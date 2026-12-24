@@ -86,6 +86,34 @@ const pilotMessages={
   pending:"Результат невідомий. Перевір історію кредитів. Не повторюй запит."
 };
 let imageStates={},imageSequence=0,imagePhoto="",imagePending=false,imageBusy=false;
+let mediaState="",mediaBusy=false;
+const mediaMessages={ready:"Готово до тесту.",processing:"Тест прийнято. Не повторюй. Онови сторінку для перевірки статусу.",succeeded:"Успішно: файл записано, прочитано й видалено.",failed:"Тест не пройшов. Контрольний файл видалено. Потрібна перевірка.",cleanup_required:"Не вдалося підтвердити видалення контрольного файлу. Потрібна перевірка у Cloudflare.",unavailable:"Сховище недоступне.",disabled:"Тест вимкнено."};
+function renderMedia(){
+  $("mediaSend").disabled=busy||mediaBusy||mediaState!=="ready"||!$("mediaConsent").checked||$("mediaPilot").hidden;
+  $("mediaConsent").disabled=mediaState!=="ready"||mediaBusy;
+  $("mediaStatus").textContent=mediaMessages[mediaState]||"";
+}
+function clearMedia(){
+  mediaState="";mediaBusy=false;
+  $("mediaPilot").hidden=true;$("mediaPilot").open=false;$("mediaConsent").checked=false;
+  renderMedia();
+}
+$("mediaConsent").onchange=renderMedia;
+$("mediaForm").onsubmit=async event=>{
+  event.preventDefault();
+  if(busy||mediaBusy||mediaState!=="ready"||$("mediaPilot").hidden||!$("mediaConsent").checked)return;
+  const own=revision;
+  mediaBusy=true;mediaState="processing";$("mediaConsent").checked=false;renderMedia();
+  try{
+    const {data}=await client.auth.getSession();
+    if(own!==revision||!data.session)return;
+    const response=await fetch("/api/v1/owner-media-test",{method:"POST",headers:{Authorization:"Bearer "+data.session.access_token,"Idempotency-Key":"owner-media-test-v1"},cache:"no-store"});
+    const result=await response.json();
+    if(own!==revision)return;
+    mediaState=["succeeded","failed","cleanup_required","unavailable","disabled"].includes(result.state)?result.state:"processing";
+  }catch{/* Leave unknown state locked. */}
+  finally{if(own===revision){mediaBusy=false;renderMedia();}}
+};
 function clearImage(){
   imageSequence++;imagePhoto="";imageStates={};imagePending=imageBusy=false;
   $("imagePilot").hidden=true;$("imagePilot").open=false;
@@ -109,6 +137,7 @@ function renderImage(){
 }
 function clearCredits(){
   clearImage();
+  clearMedia();
   $("creditPilot").hidden=true;
   $("creditPilot").open=false;
   $("creditResult").textContent=$("creditPrompt").value="";
@@ -170,7 +199,7 @@ function showMode(next){
   $("submit").textContent=t[reset?"send":next];
   $("forgot").hidden=reset;$("returnLogin").hidden=!reset;
 }
-function lock(value){busy=value;document.querySelectorAll("button").forEach(b=>b.disabled=value||(b.id==="pilotSend"&&exhausted));renderImage();}
+function lock(value){busy=value;document.querySelectorAll("button").forEach(b=>b.disabled=value||(b.id==="pilotSend"&&exhausted));renderImage();renderMedia();}
 function errorKey(error,fallback="error"){
   if(error?.status===429||["over_email_send_rate_limit","over_request_rate_limit"].includes(error?.code))return "rate";
   if(error?.code==="email_not_confirmed")return "confirm";
@@ -213,6 +242,9 @@ async function showSession(session){
       $("pilot").hidden=profile.textPreview!==true;
       $("trialCredits").hidden=profile.textPreview!==true;
       $("creditPilot").hidden=profile.ownerCreditTest!==true;
+      if(Object.hasOwn(mediaMessages,profile.mediaProbe)){
+        mediaState=profile.mediaProbe;$("mediaPilot").hidden=false;renderMedia();
+      }
       if(profile.textPreview===true){
         imageStates=profile.imagePilot||{};
         $("imagePilot").hidden=false;

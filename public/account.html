@@ -8,9 +8,9 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0; style-src 'self'; connect-src 'self' https://motjgrcobujzfhjbfgkg.supabase.co; img-src 'self' data: blob:; base-uri 'none'; form-action 'self'">
 <title>КРЕАТОР UA — Особистий кабінет</title>
-<link rel="stylesheet" href="/account.css?v=13">
+<link rel="stylesheet" href="/account.css?v=14">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
-<script defer src="/account.js?v=13"></script>
+<script defer src="/account.js?v=14"></script>
 </head>
 <body>
 <header><a class="brand" href="/"><span class="logo">✦</span> КРЕАТОР <span>UA</span></a><a href="/" data-i="back">На головну</a></header>
@@ -44,6 +44,15 @@
 <details id="creditHistory" hidden>
 <summary id="creditTitle">Історія кредитів</summary>
 <div id="creditRows" aria-live="polite"></div>
+</details>
+<details id="mediaPilot" lang="uk" hidden>
+<summary>Сховище R2 · Приватний тест</summary>
+<form id="mediaForm">
+<small>Одноразово записати, прочитати й видалити маленький технічний файл (27 байтів). Без Runway, OpenAI та списання кредитів сайту. Операції R2 враховуються в лімітах Cloudflare.</small>
+<label><span><input type="checkbox" id="mediaConsent"> Погоджуюсь на цей контрольний тест сховища.</span></label>
+<button type="submit" id="mediaSend" class="primary" disabled>Перевірити сховище</button>
+<div id="mediaStatus" role="status" aria-live="polite"></div>
+</form>
 </details>
 <details id="creditPilot" lang="uk" hidden>
 <summary>Приватна генерація за 1 кредит</summary>

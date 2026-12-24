@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 const read=ext=>readFileSync(new URL('../../public/account.'+ext,import.meta.url),'utf8');
-async function open(owner,imagePilot={generate:'disabled',edit:'disabled'}){
+async function open(owner,imagePilot={generate:'disabled',edit:'disabled'},mediaProbe){
   const els=Object.fromEntries([...read('html').matchAll(/ id="([^"]+)"/g)].map(m=>[m[1],{classList:{toggle(){}},setAttribute(){}}]));
   let callback;
   const timers=[],requests=[],posted=[];
@@ -12,7 +12,7 @@ async function open(owner,imagePilot={generate:'disabled',edit:'disabled'}){
     document:{documentElement:{},getElementById:id=>els[id],querySelectorAll:()=>[]},
     navigator:{language:"uk"},location:{origin:'https://example.org',hash:''},URLSearchParams,
     setTimeout:fn=>timers.push(fn),window:{supabase:{createClient:()=>({auth})}},
-    fetch:async (url,options)=>{requests.push(url);if(url==="/api/v1/owner-image-test"){posted.push(JSON.parse(options.body));return Response.json({state:"succeeded",image:"/9j/test"});}return Response.json({user:{id:"mine"},credits:7,textPreview:owner,remaining:0,imagePilot})}
+    fetch:async (url,options)=>{requests.push(url);if(url==="/api/v1/owner-image-test"){posted.push(JSON.parse(options.body));return Response.json({state:"succeeded",image:"/9j/test"});}if(url==="/api/v1/owner-media-test"){posted.push(options);return Response.json({state:"succeeded"});}return Response.json({user:{id:"mine"},credits:7,textPreview:owner,remaining:0,imagePilot,mediaProbe})}
   });
   await new Promise(resolve=>setImmediate(resolve));
   return {els,requests,posted,finish:()=>timers.shift()(),logout:()=>callback('SIGNED_OUT')};
@@ -71,4 +71,16 @@ test("enabled image pilot requires consent and sends a single request",async()=>
   e.imageAction.value="edit";e.imageAction.onchange();
   assert.equal(e.imageFileLabel.hidden,false);
   assert.equal(e.imageSend.disabled,true);
+});
+
+test("media test requires confirmed consent, submits once, and hides on logout",async()=>{
+  const {els:e,posted,logout}=await open(true,undefined,'ready');
+  assert.equal(e.mediaPilot.hidden,false);
+  await e.mediaForm.onsubmit({preventDefault(){}});assert.equal(posted.length,0);
+  e.mediaConsent.checked=true;e.mediaConsent.onchange();assert.equal(e.mediaSend.disabled,false);
+  await Promise.all([e.mediaForm.onsubmit({preventDefault(){}}),e.mediaForm.onsubmit({preventDefault(){}})]);
+  assert.equal(posted.length,1);assert.equal(posted[0].headers['Idempotency-Key'],'owner-media-test-v1');assert.equal(posted[0].body,undefined);
+  assert.match(e.mediaStatus.textContent,/Успішно/);assert.equal(e.mediaSend.disabled,true);
+  logout();assert.equal(e.mediaPilot.hidden,true);assert.equal(e.mediaStatus.textContent,'');
+  const other=await open(false);assert.equal(other.els.mediaPilot.hidden,true);
 });

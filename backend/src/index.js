@@ -1,4 +1,5 @@
 import {ownerWorksAllowed,savedWorks} from "./saved-works.js";
+import {mediaOwner,mediaProbeStatus,mediaProbe} from "./media-probe.js";
 import {generateText, textInput, PreviewFailure} from "./text-provider.js";
 
 import {imageInput,createImage,imageModel,ImageFailure} from "./image-provider.js";
@@ -224,6 +225,15 @@ async function handle(request, env) {
   }
 
   const url = new URL(request.url);
+  if(url.pathname==="/api/v1/owner-media-test"&&request.method==="POST"){
+    if(env.OWNER_MEDIA_TEST!=="one-shot-v1")return json({state:"disabled"},403,origin);
+    const auth=await requireUser(request,env);
+    if(auth.error)return json({state:"auth"},auth.status,origin);
+    if(!await mediaOwner(env,auth.user.id))return json({state:"disabled"},403,origin);
+    if(request.body!==null||request.headers.get("Idempotency-Key")!=="owner-media-test-v1")return json({state:"invalid"},400,origin);
+    const result=await mediaProbe(env,auth.user.id);
+    return json({state:result.state},result.status,origin);
+  }
   if(url.pathname==="/api/v1/works"){
     if(env.WORKS_CLOUD_TEST!=="on")return json({error:"disabled"},403,origin);
     const auth=await requireUser(request,env);
@@ -249,6 +259,7 @@ async function handle(request, env) {
       ownerCreditEnabled: env.OWNER_CREDIT_TEST==="one-shot-v1",
       databaseConfigured: Boolean(env.DB),
       mediaStorageConfigured: Boolean(env.MEDIA),
+      ownerMediaTestEnabled: env.OWNER_MEDIA_TEST==="one-shot-v1",
       authConfigured: Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY),
       generationEnabled: false,
       paymentsEnabled: false
@@ -278,6 +289,7 @@ async function handle(request, env) {
       return json({ user: auth.user, credits: account?.balance ?? 0, textPreview,
         worksCloudTest:await ownerWorksAllowed(env,auth.user.id),
         ownerCreditTest:textPreview&&env.OWNER_CREDIT_TEST==="one-shot-v1",
+        mediaProbe:await mediaOwner(env,auth.user.id)?await mediaProbeStatus(env,auth.user.id):undefined,
         imagePilot:textPreview ? await imagePilotStatus(env,auth.user.id) : undefined,
         photoRemaining:textPreview ? await photoLeft(env) : undefined,
         remaining:textPreview ? await attemptsLeft(env) : undefined }, 200, origin);

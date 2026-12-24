@@ -34,3 +34,8 @@
 #imagePilot input[type="checkbox"]{width:auto}
 #imagePilot img{max-width:100%;max-height:480px;object-fit:contain;border-radius:14px}
 #imageStatus{white-space:pre-wrap;overflow-wrap:anywhere}
+#mediaPilot{border:1px solid var(--line);border-radius:14px;background:#131e33;padding:0 14px 12px}
+#mediaPilot summary{cursor:pointer;color:var(--blue);padding:14px 0;font-weight:600}
+#mediaPilot small{color:var(--muted)}
+#mediaConsent{width:auto}
+#mediaStatus{overflow-wrap:anywhere;line-height:1.5}
