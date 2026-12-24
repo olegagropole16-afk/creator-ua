@@ -39,12 +39,15 @@ assert.equal((await (await call("hello")).json()).text,"Привіт");
 fail=true;
 const failed=await call("hello");
 assert.equal(failed.status,502);
-assert.deepEqual(await failed.json(),{error:"empty_balance",remaining:1});
-assert.equal((await (await call()).json()).remaining,1);
+assert.deepEqual(await failed.json(),{error:"empty_balance",remaining:2});
+assert.equal((await (await call()).json()).remaining,2);
 fail=false;
 assert.equal((await call("hello")).status,200);
+assert.equal((await (await call()).json()).remaining,1);
+fail=true;
+assert.equal((await call("hello")).status,502);
 assert.equal((await call("hello")).status,429);
-assert.equal(calls,3);
+assert.equal(calls,4);
 assert.equal((await (await call()).json()).remaining,0);
 const {failureKind}=await import("../src/text-provider.js");
 assert.equal(failureKind(429,{code:"insufficient_quota"}),"quota");
@@ -53,5 +56,17 @@ assert.equal(failureKind(401),"authentication");
 assert.equal(failureKind(403),"permission");
 assert.equal(failureKind(404,{code:"model_not_found"}),"model");
 assert.equal((await (await call()).json()).credits,0);
+assert.equal(db.prepare("SELECT count(*) n FROM credit_ledger").get().n,0);
+// Simulate the deployed database after the three original failures.
+db.exec("DELETE FROM generation_jobs WHERE idempotency_key='private-text:3'; UPDATE generation_jobs SET status='failed',error_code='provider_failure'");
+assert.equal((await (await call()).json()).remaining,3);
+for (const remaining of [2,1,0]) {
+  const response=await call("retry");
+  assert.equal(response.status,502);
+  assert.equal((await response.json()).remaining,remaining);
+}
+assert.equal((await call("retry")).status,429);
+assert.equal(db.prepare("SELECT count(*) n FROM generation_jobs").get().n,6);
+assert.equal(calls,7);
 assert.equal(db.prepare("SELECT count(*) n FROM credit_ledger").get().n,0);
 console.log("Private preview tests passed");

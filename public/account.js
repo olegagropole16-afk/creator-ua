@@ -140,12 +140,12 @@ $("logout").onclick=async ()=>{
 })();
 
 const pilotLabels={
- uk:["Приватний тест · Про що написати?", "Запит отримає OpenAI. До 3 спроб загалом, включно з помилками. Без списання кредитів сайту. Можлива плата за API.", "Створити текст", "Ліміт вичерпано або запит ще виконується.", "Не вдалося отримати текст."],
- en:["Private test · What should I write?", "Sent to OpenAI. 3 attempts total including errors. No site credits charged. API fees may apply.", "Generate text", "Limit reached or request in progress.", "Text unavailable."],
- pl:["Test prywatny · O czym napisać?", "Wysyłka do OpenAI. 3 próby łącznie z błędami. Bez utraty kredytów. Możliwe opłaty API.", "Utwórz tekst","Limit lub żądanie w toku.","Nie udało się uzyskać tekstu."],
- de:["Privater Test · Worüber schreiben?", "An OpenAI gesendet. 3 Versuche inkl. Fehler. Keine Credits. API-Gebühren möglich.", "Text erstellen","Limit erreicht oder Anfrage läuft.","Text nicht verfügbar."],
- es:["Prueba privada · ¿Sobre qué escribo?", "Se envía a OpenAI. 3 intentos incluidos los errores. Sin gastar créditos. La API puede tener coste.", "Crear texto","Límite alcanzado o solicitud en curso.","Texto no disponible."],
- fr:["Test privé · Sur quoi écrire ?", "Envoi à OpenAI. 3 essais, erreurs comprises. Aucun crédit débité. Frais API possibles.", "Créer le texte","Limite atteinte ou demande en cours.","Texte indisponible."]
+ uk:["Приватний тест · Про що написати?", "Запит отримає OpenAI. Кожну з трьох початкових невдалих спроб можна повторити один раз. Без списання кредитів сайту. Можлива плата за API.", "Створити текст", "Ліміт вичерпано або запит ще виконується.", "Не вдалося отримати текст."],
+ en:["Private test · What should I write?", "Sent to OpenAI. One retry per failed initial attempt. No site credits charged. API fees may apply.", "Generate text", "Limit reached or request in progress.", "Text unavailable."],
+ pl:["Test prywatny · O czym napisać?", "Wysyłka do OpenAI. Jedna powtórka każdej nieudanej próby początkowej. Bez utraty kredytów. Możliwe opłaty API.", "Utwórz tekst","Limit lub żądanie w toku.","Nie udało się uzyskać tekstu."],
+ de:["Privater Test · Worüber schreiben?", "An OpenAI gesendet. Ein erneuter Versuch je fehlgeschlagenem Erstversuch. Keine Credits. API-Gebühren möglich.", "Text erstellen","Limit erreicht oder Anfrage läuft.","Text nicht verfügbar."],
+ es:["Prueba privada · ¿Sobre qué escribo?", "Se envía a OpenAI. Un reintento por cada intento inicial fallido. Sin gastar créditos. La API puede tener coste.", "Crear texto","Límite alcanzado o solicitud en curso.","Texto no disponible."],
+ fr:["Test privé · Sur quoi écrire ?", "Envoi à OpenAI. Un nouvel essai par échec initial. Aucun crédit débité. Frais API possibles.", "Créer le texte","Limite atteinte ou demande en cours.","Texte indisponible."]
 }[lang] || [];
 ["pilotTitle","pilotNote","pilotSend"].forEach((id,i)=>$(id).textContent=pilotLabels[i]);
 let sending=false, exhausted=false;

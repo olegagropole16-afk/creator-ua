@@ -7,12 +7,15 @@ async function canPreview(env,user) {
   return hex === env.TEXT_PREVIEW_ID_HASH;
 }
 
+// Replace each failed original slot once. Retry failures never earn more slots.
+const limitSQL = `(3 + count(CASE WHEN status='failed' AND idempotency_key IN
+  ('private-text:0','private-text:1','private-text:2') THEN 1 END))`;
 async function attemptsLeft(env) {
-  const row = await env.DB.prepare("SELECT count(*) AS used FROM generation_jobs WHERE idempotency_key GLOB ?").bind("private-text:*").first();
-  return Math.max(0, 3-row.used);
+  const row = await env.DB.prepare(`SELECT ${limitSQL} - count(*) AS remaining FROM generation_jobs WHERE idempotency_key GLOB ?`).bind("private-text:*").first();
+  return Math.max(0, row.remaining);
 }
 
-// One private pilot, three attempts total, including failed requests.
+// One private pilot, three original attempts and at most three manual retries.
 // Claim before calling the provider. No prompt, output or token is logged.
 async function preview(request,env,origin) {
   const fail = status => json({error:"Text preview unavailable"},status,origin);
@@ -34,7 +37,7 @@ async function preview(request,env,origin) {
       (id,user_id,modality,status,provider,model,idempotency_key,created_at,updated_at)
     SELECT ?,?,'text','processing','openai',?, 'private-text:' || count(*),datetime('now'),datetime('now')
     FROM generation_jobs WHERE idempotency_key GLOB 'private-text:*'
-    HAVING count(*) < 3 AND count(CASE WHEN status='processing' AND created_at > datetime('now','-2 minutes') THEN 1 END)=0
+    HAVING count(*) < ${limitSQL} AND count(CASE WHEN status='processing' AND created_at > datetime('now','-2 minutes') THEN 1 END)=0
     ON CONFLICT(idempotency_key) DO NOTHING
   `).bind(id,auth.user.id,env.OPENAI_TEXT_MODEL).run();
   if (claim.meta.changes !== 1) return json({error:"busy_or_limit",remaining:await attemptsLeft(env)},429,origin);
@@ -126,7 +129,7 @@ async function handle(request, env) {
     return json({
       service: "creator-ua-api",
       status: "scaffold",
-      textPreviewVersion: 3,
+      textPreviewVersion: 4,
       databaseConfigured: Boolean(env.DB),
       authConfigured: Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY),
       generationEnabled: false,
