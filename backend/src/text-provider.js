@@ -29,12 +29,12 @@ export async function generateText(env, input, fetcher=fetch) {
   const response=await fetcher("https://api.openai.com/v1/responses",{
     method:"POST",
     headers:{Authorization:"Bearer "+env.OPENAI_API_KEY,"Content-Type":"application/json"},
-    signal:AbortSignal.timeout(30000),
+    signal:AbortSignal.timeout(60000),
     body:JSON.stringify({
       model:env.OPENAI_TEXT_MODEL,
       instructions:"You are a creative writing assistant. "+purposes[cleaned.mode]+". Use "+languages[cleaned.language]+" and a "+cleaned.tone+" tone. Avoid inventing factual claims.",
       input:cleaned.prompt,
-      max_output_tokens:600,
+      max_output_tokens:1600,
       store:false
     })
   });
@@ -43,8 +43,12 @@ export async function generateText(env, input, fetcher=fetch) {
     throw new PreviewFailure(failureKind(response.status,body?.error));
   }
   const data=await response.json();
-  if (data.status!=="completed") throw new PreviewFailure("incomplete");
+  const partial=data.status==="incomplete" && data.incomplete_details?.reason==="max_output_tokens";
+  if (data.status==="incomplete" && !partial) {
+    throw new PreviewFailure(data.incomplete_details?.reason==="content_filter" ? "filtered" : "incomplete");
+  }
+  if (data.status!=="completed" && !partial) throw new PreviewFailure("provider_failure");
   const text=(data.output||[]).filter(x=>x.type==="message"&&x.role==="assistant").flatMap(x=>x.content||[]).filter(x=>x.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join("\n").trim();
-  if(!text)throw new Error("No text returned");
-  return {text,usage:{inputTokens:data.usage?.input_tokens??null,outputTokens:data.usage?.output_tokens??null}};
+  if(!text)throw new PreviewFailure(partial?"length_limit":"incomplete");
+  return {text,partial,usage:{inputTokens:data.usage?.input_tokens??null,outputTokens:data.usage?.output_tokens??null}};
 }

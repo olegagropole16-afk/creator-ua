@@ -70,3 +70,18 @@ assert.equal(db.prepare("SELECT count(*) n FROM generation_jobs").get().n,6);
 assert.equal(calls,7);
 assert.equal(db.prepare("SELECT count(*) n FROM credit_ledger").get().n,0);
 console.log("Private preview tests passed");
+
+const {generateText}=await import("../src/text-provider.js");
+const incomplete=(reason,text)=>async (_,opts)=>{
+  assert.equal(JSON.parse(opts.body).max_output_tokens,1600);
+  return Response.json({status:"incomplete",incomplete_details:{reason},
+    output:[{type:"message",role:"assistant",content:[{type:"output_text",text}]}]});
+};
+const input={prompt:"Test",language:"uk"};
+const draft=await generateText(env,input,incomplete("max_output_tokens","Чернетка"));
+assert.equal(draft.partial,true);
+assert.equal(draft.text,"Чернетка");
+await assert.rejects(generateText(env,input,incomplete("max_output_tokens","")),/length_limit/);
+await assert.rejects(generateText(env,input,incomplete("content_filter","hidden")),/filtered/);
+await assert.rejects(generateText(env,input,incomplete("unknown","hidden")),/incomplete/);
+console.log("Partial text tests passed");

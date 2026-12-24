@@ -64,6 +64,9 @@ async function showSession(session){
       $("accountId").textContent=profile.user.id;
       $("accountInfo").hidden=false;
       $("pilot").hidden=profile.textPreview!==true;
+      $("balanceNote").textContent=profile.textPreview&&lang==="uk"
+        ? "Це кредити КРЕАТОР UA. Поповнення OpenAI API на них не впливає. Приватний тест доступний і за нульового балансу сайту."
+        : t.pending;
       displayAttempts(profile.remaining);
     }
   }catch{
@@ -155,6 +158,18 @@ function displayAttempts(n){
   exhausted=n===0;
   $("pilotSend").disabled=exhausted||sending;
 }
+function showPreview(result){
+  if(!result.partial)return result.text;
+  const note=({
+    uk:"Чернетка · Досягнуто ліміту довжини. Текст неповний.",
+    en:"Draft · Text cut short by the length limit.",
+    pl:"Szkic · Tekst skrócony z powodu limitu długości.",
+    de:"Entwurf · Längenlimit erreicht. Text unvollständig.",
+    fr:"Brouillon · Limite de longueur atteinte. Texte incomplet.",
+    es:"Borrador · Límite de longitud alcanzado. Texto incompleto."
+  })[lang];
+  return note+"\n\n"+result.text;
+}
 function previewError(status,code){
   if(status===429)return pilotLabels[3];
   const reasons={
@@ -165,6 +180,8 @@ function previewError(status,code){
     model:"Модель недоступна для цього проєкту.",
     rate:"OpenAI обмежив частоту запитів. Перевір ліміти.",
     request:"OpenAI відхилив запит. Перевір текст і параметри.",
+    filtered:"OpenAI зупинив відповідь через фільтр вмісту.",
+    length_limit:"Вичерпано ліміт довжини без тексту. Спробуй коротший запит.",
     incomplete:"OpenAI повернув незавершену відповідь.",
     provider_failure:"Збій під час звернення до OpenAI. Причину не уточнено."
   };
@@ -189,7 +206,7 @@ $("pilot").onsubmit=async event=>{
     const result=await response.json();
     if(own===revision){
       if(Number.isInteger(result.remaining))displayAttempts(result.remaining);
-      $("pilotResult").textContent=response.ok&&result.text?result.text:previewError(response.status,result.error);
+      $("pilotResult").textContent=response.ok&&result.text?showPreview(result):previewError(response.status,result.error);
     }
   }catch{if(own===revision)$("pilotResult").textContent=pilotLabels[4];}
   finally{sending=false;$("pilotSend").disabled=exhausted;}

@@ -48,8 +48,8 @@ async function preview(request,env,origin) {
     await env.DB.prepare("UPDATE generation_jobs SET status='failed',error_code=?,updated_at=datetime('now') WHERE id=?").bind(error,id).run();
     return json({error,remaining:await attemptsLeft(env)},502,origin);
   }
-  await env.DB.prepare("UPDATE generation_jobs SET status='succeeded',updated_at=datetime('now') WHERE id=?").bind(id).run();
-  return json({text:output.text,remaining:await attemptsLeft(env)},200,origin);
+  await env.DB.prepare("UPDATE generation_jobs SET status=?,error_code=?,updated_at=datetime('now') WHERE id=?").bind(output.partial?"failed":"succeeded",output.partial?"length_limit":null,id).run();
+  return json({text:output.text,partial:output.partial,remaining:await attemptsLeft(env)},200,origin);
 }
 
 const json = (data, status = 200, origin = "*") =>
@@ -129,7 +129,7 @@ async function handle(request, env) {
     return json({
       service: "creator-ua-api",
       status: "scaffold",
-      textPreviewVersion: 4,
+      textPreviewVersion: 5,
       databaseConfigured: Boolean(env.DB),
       authConfigured: Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY),
       generationEnabled: false,
