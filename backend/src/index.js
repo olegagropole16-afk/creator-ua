@@ -1,3 +1,5 @@
+import {musicLibrary} from "./music-jobs.js";
+import {trackFile} from "./track-file.js";
 import {ownerWorksAllowed,savedWorks} from "./saved-works.js";
 import {mediaOwner,mediaProbeStatus,mediaProbe} from "./media-probe.js";
 import {videoOwner,videoProfile,startPilot,checkPilot,readPilotVideo,videoRequestBody} from "./video-pilot.js";
@@ -226,6 +228,18 @@ async function handle(request, env) {
   }
 
   const url = new URL(request.url);
+  if(url.pathname==="/api/v1/tracks"||url.pathname.startsWith("/api/v1/tracks/")){
+    if(request.method!=="GET")return json({error:"method"},405,origin);
+    const auth=await requireUser(request,env);
+    if(auth.error)return json({error:"auth"},auth.status,origin);
+    const uid=auth.user.id;
+    if(url.pathname==="/api/v1/tracks"){
+      return json({userId:uid,tracks:await musicLibrary(env.DB,uid)},200,origin);
+    }
+    const match=/^\/api\/v1\/tracks\/([a-zA-Z0-9_-]{1,128})\.(mp3|wav)$/.exec(url.pathname);
+    if(!match||request.headers.get("X-Track-Owner")!==uid)return json({error:"missing"},404,origin);
+    return await trackFile(env,uid,match[1],match[2])||json({error:"missing"},404,origin);
+  }
   if(url.pathname==="/api/v1/owner-video-test"||url.pathname==="/api/v1/owner-video-file"){
     const auth=await requireUser(request,env);
     if(auth.error)return json({state:"auth"},auth.status,origin);

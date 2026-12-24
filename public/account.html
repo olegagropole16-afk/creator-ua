@@ -8,9 +8,10 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0; style-src 'self'; connect-src 'self' https://motjgrcobujzfhjbfgkg.supabase.co; img-src 'self' data: blob:; media-src blob:; base-uri 'none'; form-action 'self'">
 <title>КРЕАТОР UA — Особистий кабінет</title>
-<link rel="stylesheet" href="/account.css?v=15">
+<link rel="stylesheet" href="/account.css?v=16">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
-<script defer src="/account.js?v=15"></script>
+<script defer src="/my-tracks.js?v=1"></script>
+<script defer src="/account.js?v=16"></script>
 </head>
 <body>
 <header><a class="brand" href="/"><span class="logo">✦</span> КРЕАТОР <span>UA</span></a><a href="/" data-i="back">На головну</a></header>
@@ -108,6 +109,12 @@
 <div id="trialLog"></div>
 <button type="button" class="link" id="trialReset"></button>
 </div>
+</details>
+<details id="myTracks" hidden>
+<summary id="tracksTitle">Мої треки</summary>
+<p id="tracksStatus" role="status" aria-live="polite"></p>
+<div id="trackList"></div>
+<button type="button" id="tracksRefresh" class="link">Оновити список</button>
 </details>
 <details id="accountInfo" hidden><summary>ID</summary><code id="accountId"></code></details>
 <form id="pilot" hidden>

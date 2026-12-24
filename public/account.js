@@ -191,6 +191,7 @@ function renderImage(){
   $("imageSend").textContent=action==="edit"?"Редагувати з AI":"Створити з AI";
 }
 function clearCredits(){
+  window.creatorTracks?.reset();
   clearImage();
   clearMedia();
   clearVideo();
@@ -295,6 +296,11 @@ async function showSession(session){
       $("accountId").textContent=profile.user.id;
       $("accountInfo").hidden=false;
       historyPanel.hidden=false;
+      window.creatorTracks?.connect(lang,profile.user.id,async()=>{
+        const {data:current}=await client.auth.getSession();
+        if(own!==revision||!current.session||current.session.user.id!==session.user.id)throw Error("session");
+        return current.session.access_token;
+      });
       $("pilot").hidden=profile.textPreview!==true;
       $("trialCredits").hidden=profile.textPreview!==true;
       $("creditPilot").hidden=profile.ownerCreditTest!==true;
