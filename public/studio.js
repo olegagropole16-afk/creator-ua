@@ -13,6 +13,14 @@
     fr:["Test privé","Créer un texte IA","Essais restants","Envoi à OpenAI. Frais API possibles. Texte uniquement. Démo gratuite ci-dessus.","Historique IA de cet onglet","Effacer l’historique","Rédaction…","Saisissez au moins 3 caractères.","Brouillon · Limite atteinte.","Vérifiez votre accès et vos essais.","Enregistrez le texte avant de fermer cet onglet.","Démo gratuite et test privé OpenAI séparé."]
   };
   const labels=()=>words[currentLang()]||words.en;
+  const photoActions={
+    uk:["Проаналізувати фото з AI","Спроб для фото не залишилося","Спроби для тексту закінчилися. Додай фото для окремого тесту.","Спроби закінчилися"],
+    en:["Analyze photo with AI","No photo attempts left","Text limit reached. Add a photo for the separate test.","No attempts left"],
+    pl:["Analizuj zdjęcie z AI","Brak prób ze zdjęciem","Dodaj zdjęcie do osobnego testu.","Brak prób"],
+    de:["Foto mit KI analysieren","Keine Fotoversuche mehr","Foto für separaten Test hinzufügen.","Keine Versuche mehr"],
+    fr:["Analyser la photo avec l’IA","Aucun essai photo restant","Ajoutez une photo pour le test séparé.","Aucun essai restant"],
+    es:["Analizar foto con IA","No quedan intentos de foto","Añade una foto para la prueba aparte.","No quedan intentos"]
+  };
   const key="creator:recent";
   let items=[],owner="",subject="",left=0,busy=false,version=0,showingAI=false;
   function show(text){
@@ -34,7 +42,11 @@
       $("aiLabel").textContent=l[0]+" · "+l[2]+" · "+({uk:"Текст",pl:"Tekst",fr:"Texte",es:"Texto"}[currentLang()]||"Text")+" "+left+"/3 · "+({uk:"Фото",pl:"Zdjęcie",es:"Foto",de:"Foto"}[currentLang()]||"Photo")+" "+photoLeft+"/1";
     }
     $("aiRun").disabled=busy||available()<1;
-    $("aiRun").textContent=busy?l[6]:l[1];
+    const actions=photoActions[currentLang()]||photoActions.en;
+    $("aiRun").textContent=busy?l[6]:hasPhoto()?(photoLeft?actions[0]:actions[1]):left?l[1]:photoLeft?actions[2]:actions[3];
+    $("sendPhotoLabel").hidden=!hasPhoto()||!photoLeft;
+    if(hasPhoto()&&!photoLeft)$("photoInfo").textContent=actions[1];
+    $("hero-status").textContent=l[0]+" · OpenAI";
     $("aiSummary").textContent=l[4]+" ("+items.length+")";
     $("aiForget").textContent=l[5];
     $("aiForget").hidden=!items.length;
@@ -56,6 +68,7 @@
     window.creatorCapture?.clear();
     version++;
     owner=subject="";
+    if(typeof extra!=="undefined")$("hero-status").textContent=extra[currentLang()].beta;
     items=[];
     $("privateTools").hidden=true;
     $("aiList").replaceChildren();

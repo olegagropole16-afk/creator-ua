@@ -5,7 +5,7 @@ import {runInNewContext} from 'node:vm';
 const source=readFileSync(new URL('../../public/studio.js',import.meta.url),'utf8');
 const html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8');
 const node=()=>({children:[],replaceChildren(){this.children=[]},append(x){this.children.push(x)},addEventListener(){},scrollIntoView(){},click(){}});
-async function openStudio(authenticated,owner,remaining=1){
+async function openStudio(authenticated,owner,remaining=1,photoRemaining=0){
  const elements=Object.fromEntries([...html.matchAll(/ id="([^"]+)"/g)].map(m=>[m[1],node()]));
  const $=id=>elements[id];
  $('privateTools').hidden=true;
@@ -15,13 +15,16 @@ async function openStudio(authenticated,owner,remaining=1){
  const storage=new Map();
  const requests=[];
  const auth={onAuthStateChange(fn){this.change=fn},getSession:async()=>({data:{session}})};
- const context={window:{supabase:{createClient:()=>({auth})}},document:{getElementById:$,querySelector:node,createElement:node},
+ const context={window:{creatorCapture:photoRemaining?{
+   hasPhoto:()=>true,lock(){},clear(){},
+   selection:()=>$("sendPhoto").checked?{photo:"mock",photoConsent:true}:{blocked:"Підтвердь фото"}
+ }:undefined,supabase:{createClient:()=>({auth})}},document:{getElementById:$,querySelector:node,createElement:node},
    $,mode:"social",hasResult:false,currentLang:()=>"uk",
    sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
    fetch:async(url,opts)=>{
-     if(url==="/api/v1/me")return Response.json({textPreview:owner,user:{id:"owner"},remaining});
+     if(url==="/api/v1/me")return Response.json({textPreview:owner,user:{id:"owner"},remaining,photoRemaining});
      requests.push(JSON.parse(opts.body));
-     return Response.json({text:"Тест",remaining:0});
+     return Response.json({text:"Тест",remaining:0,photoRemaining:0});
    }};
  await runInNewContext(source,context);
  return {$,requests,storage,auth};
@@ -49,4 +52,18 @@ test("one owner request, no extra generation on history, limit or logout",async(
  auth.change("SIGNED_OUT",null);
  assert.equal(storage.size,0);
  assert.equal($("privateTools").hidden,true);
+});
+
+test("photo test stays available at zero text attempts and waits for consent",async()=>{
+ const {$,requests}=await openStudio(true,true,0,1);
+ assert.equal($("aiRun").textContent,"Проаналізувати фото з AI");
+ assert.equal($("aiRun").disabled,false);
+ await $("aiRun").onclick();
+ assert.equal(requests.length,0);
+ $("sendPhoto").checked=true;
+ await $("aiRun").onclick();
+ assert.equal(requests.length,1);
+ assert.equal(requests[0].photoConsent,true);
+ assert.equal($("aiRun").disabled,true);
+ assert.equal($("aiRun").textContent,"Спроб для фото не залишилося");
 });

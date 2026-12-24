@@ -57,6 +57,8 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 #sendPhotoLabel{display:flex;align-items:center;gap:10px;margin:12px 0;cursor:pointer;font-size:14px;text-transform:none;letter-spacing:normal}
 #sendPhoto{width:21px;height:21px;flex:none;accent-color:#abbaff}
 @media(max-width:480px){.captureRow button{font-size:13px;padding:7px 5px;gap:4px}#prompt{font-size:16px}}
+#studio .workrow .btn{background:#18273c;border:1px solid #405474;color:#c6d6ef;box-shadow:none}
+#studio .workrow .btn:hover{border-color:#89bfff}
 </style>
 </head>
 <body>
@@ -192,7 +194,7 @@ function applyLocale(lang){
  t.quick.forEach((v,i)=>set(".quick button:nth-child("+(i+1)+")",v));
  document.querySelector("#prompt").placeholder=t.placeholder;
  t.tones.forEach((v,i)=>{const el=document.querySelector("#tone").options[i];if(el)el.textContent=v;});
- set("#generate",extra[lang].generate);if(!hasResult)set("#output",t.output);set("#copyoutput",t.copy);set("#downloadoutput",t.save);set("#clearoutput",t.clear);set("#studio .notice",t.demo);
+ set("#generate",({uk:"Демо без AI",en:"Demo without AI",pl:"Demo bez AI",de:"Demo ohne KI",fr:"Démo sans IA",es:"Demo sin IA"})[lang]);if(!hasResult)set("#output",t.output);set("#copyoutput",t.copy);set("#downloadoutput",t.save);set("#clearoutput",t.clear);set("#studio .notice",t.demo);
  set("#plans h2",t.plansTitle);set("#plans .secthead p",t.plansSub);
  set(".footer .footrow > div:first-child div",t.tagline);renderExtra(lang);
  const modesNow=modeLocale[lang]||modeLocale.uk;
@@ -251,5 +253,5 @@ applyLocale(savedLang);
 </script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 <script defer src="/capture.js?v=7"></script>
-<script defer src="/studio.js?v=7"></script>
+<script defer src="/studio.js?v=8"></script>
 </body></html>
