@@ -6,11 +6,11 @@
 <meta name="theme-color" content="#080b14">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0; style-src 'self'; connect-src 'self' https://motjgrcobujzfhjbfgkg.supabase.co; img-src 'self'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0; style-src 'self'; connect-src 'self' https://motjgrcobujzfhjbfgkg.supabase.co; img-src 'self' data: blob:; base-uri 'none'; form-action 'self'">
 <title>КРЕАТОР UA — Особистий кабінет</title>
-<link rel="stylesheet" href="/account.css?v=11">
+<link rel="stylesheet" href="/account.css?v=13">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
-<script defer src="/account.js?v=12"></script>
+<script defer src="/account.js?v=13"></script>
 </head>
 <body>
 <header><a class="brand" href="/"><span class="logo">✦</span> КРЕАТОР <span>UA</span></a><a href="/" data-i="back">На головну</a></header>
@@ -54,6 +54,23 @@
 <label><span><input type="checkbox" id="creditConsent" required> Погоджуюсь на витрати з API-балансу OpenAI за цей запит.</span></label>
 <button type="submit" class="primary">Створити з AI за 1 кредит</button>
 <div id="creditResult" role="status"></div>
+</form>
+</details>
+<details id="imagePilot" lang="uk" hidden>
+<summary>AI-зображення · Приватний тест</summary>
+<form id="imageForm">
+<small id="imagePilotNote">Підготовка приватного тесту. Оплата вимкнена.</small>
+<label>Що зробити
+<select id="imageAction"><option value="generate">Створити зображення</option><option value="edit">Редагувати своє фото</option></select></label>
+<label id="imageFileLabel" hidden>Вибрати фото з галереї або камери
+<input id="imageFile" type="file" accept="image/*"></label>
+<img id="imageSource" hidden alt="Вибране фото">
+<label>Опис або зміни<textarea id="imagePrompt" minlength="3" maxlength="1000" rows="4" required placeholder="Рекламне фото для кав’ярні: чашка на дерев’яному столі, м’яке світло"></textarea></label>
+<label><span><input type="checkbox" id="imageConsent"> Погоджуюсь на передавання запиту та обраного фото до OpenAI і можливу плату за один тестовий запит.</span></label>
+<button type="submit" id="imageSend" class="primary" disabled>Створити з AI</button>
+<div id="imageStatus" role="status"></div>
+<img id="imageResult" hidden alt="Зображення, створене AI">
+<a id="imageSave" hidden download="kreator-ua.jpg" class="primary">Зберегти зображення</a>
 </form>
 </details>
 <details id="trialCredits" hidden>

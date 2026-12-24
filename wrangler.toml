@@ -26,3 +26,5 @@ OPENAI_TEXT_MODEL = "gpt-5.4-mini"
 TEXT_PREVIEW_ID_HASH = "fea12efa292875f538e11f8542d293bc23b6dabb23a7e171303202c83583c4e1"
 # A single manually confirmed request for the verified preview owner only.
 OWNER_CREDIT_TEST = "off"
+# Owner image pilot remains off until a specific paid API test is approved.
+OWNER_IMAGE_TEST = "off"

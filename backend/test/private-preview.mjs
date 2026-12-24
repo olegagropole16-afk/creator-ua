@@ -199,3 +199,56 @@ for(const [kind,expected,balance] of [["completed","succeeded",0],["quota","refu
 }
 globalThis.fetch=authFetch;
 console.log("Owner AI credit flow passed with simulated upstream");
+
+const jpgBytes=Uint8Array.from([255,216,255,...Array(40).fill(0),255,217]);
+const jpg=btoa(String.fromCharCode(...jpgBytes));
+const imageRequest={action:"generate",prompt:"A blue vase",confirmApiCost:true};
+async function callImage(body){
+  return api.fetch(new Request("https://example.org/api/v1/owner-image-test",{
+    method:"POST",headers:{Authorization:"Bearer mock","Content-Type":"application/json"},body:JSON.stringify(body)
+  }),env);
+}
+subject="image-owner";
+const imageOwner=(await (await call()).json()).user.id;
+env.TEXT_PREVIEW_ID_HASH=Buffer.from(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(imageOwner))).toString("hex");
+assert.equal((await callImage(imageRequest)).status,403);
+assert.deepEqual((await (await call()).json()).imagePilot,{generate:"disabled",edit:"disabled"});
+env.OWNER_IMAGE_TEST="generate-once";
+subject="other";
+assert.equal((await callImage(imageRequest)).status,403);
+assert.equal((await (await call()).json()).imagePilot,undefined);
+subject="image-owner";
+assert.equal((await callImage({...imageRequest,confirmApiCost:false})).status,400);
+assert.equal((await callImage({...imageRequest,photo:"invalid"})).status,400);
+const edit={action:"edit",prompt:"Change background",photoConsent:true,confirmApiCost:true,photo:"data:image/jpeg;base64,"+jpg};
+assert.equal((await callImage(edit)).status,403);
+let imageCalls=0;
+globalThis.fetch=async(url,opts)=>{
+  if(String(url).startsWith(env.SUPABASE_URL))return authFetch(url,opts);
+  imageCalls++;
+  if(String(url).endsWith("/generations")){
+    const params=JSON.parse(opts.body);
+    assert.equal(params.model,"gpt-image-2.6-flare");
+    assert.equal(params.size,"1024x1024");
+    assert.equal(params.quality,"low");
+    assert.equal(params.n,1);
+  }else{
+    assert.equal(url,"https://api.openai.com/v1/images/edits");
+    assert.equal(opts.body.get("image[]").type,"image/jpeg");
+    assert.equal(opts.body.get("n"),"1");
+  }
+  return Response.json({data:[{b64_json:jpg}]});
+};
+const imageResults=await Promise.all([callImage(imageRequest),callImage(imageRequest)]);
+assert.deepEqual(imageResults.map(r=>r.status).sort(),[200,409]);
+assert.equal((await imageResults.find(r=>r.ok).json()).image,jpg);
+assert.equal(imageCalls,1);
+env.OWNER_IMAGE_TEST="both-once";
+assert.equal((await callImage({...edit,photoConsent:false})).status,400);
+assert.equal((await callImage(edit)).status,200);
+assert.equal((await callImage(edit)).status,409);
+assert.equal(imageCalls,2);
+assert.deepEqual((await (await call()).json()).imagePilot,{generate:"succeeded",edit:"succeeded"});
+assert.equal((await history()).balance,0);
+globalThis.fetch=authFetch;
+console.log("Private image generation and edit verified with simulated OpenAI");

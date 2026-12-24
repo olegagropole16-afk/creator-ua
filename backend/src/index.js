@@ -1,5 +1,50 @@
 import {generateText, textInput, PreviewFailure} from "./text-provider.js";
 
+import {imageInput,createImage,imageModel,ImageFailure} from "./image-provider.js";
+
+function imageEnabled(env,action){
+  return env.OWNER_IMAGE_TEST==="both-once"||(env.OWNER_IMAGE_TEST==="generate-once"&&action==="generate");
+}
+async function imagePilotStatus(env,uid){
+  const rows=await env.DB.prepare("SELECT idempotency_key,status FROM generation_jobs WHERE user_id=? AND modality='image' AND idempotency_key GLOB 'private-image-v1:*'").bind(uid).all();
+  return Object.fromEntries(["generate","edit"].map(action=>{
+    const prior=rows.results.find(row=>row.idempotency_key==="private-image-v1:"+action+":"+uid);
+    return [action,prior?.status||(imageEnabled(env,action)?"ready":"disabled")];
+  }));
+}
+async function imagePilot(request,env,origin){
+  const reply=(status,state,data)=>json({state,...data},status,origin);
+  if(!["both-once","generate-once"].includes(env.OWNER_IMAGE_TEST))return reply(403,"disabled");
+  const auth=await requireUser(request,env);
+  if(auth.error)return reply(auth.status,"auth");
+  if(!await canPreview(env,auth.user))return reply(403,"disabled");
+  if(!request.headers.get("content-type")?.startsWith("application/json"))return reply(415,"invalid");
+  let input;
+  try{
+    const length=Number(request.headers.get("content-length")||0);
+    if(length>1010000)return reply(413,"invalid");
+    const raw=await request.text();
+    if(raw.length>1010000)return reply(413,"invalid");
+    input=imageInput(JSON.parse(raw));
+  }catch{return reply(400,"invalid");}
+  if(!imageEnabled(env,input.action))return reply(403,"disabled");
+  const id=crypto.randomUUID(),uid=auth.user.id;
+  const claim=await env.DB.prepare(`INSERT INTO generation_jobs
+    (id,user_id,modality,status,provider,model,idempotency_key,created_at,updated_at)
+    VALUES (?,?,'image','processing','openai',?,?,datetime('now'),datetime('now'))
+    ON CONFLICT(idempotency_key) DO NOTHING`).bind(id,uid,imageModel,"private-image-v1:"+input.action+":"+uid).run();
+  if(claim.meta.changes!==1)return reply(409,"duplicate");
+  let image;
+  try{image=await createImage(env,input);}
+  catch(error){
+    if(!(error instanceof ImageFailure))return reply(202,"pending");
+    await env.DB.prepare("UPDATE generation_jobs SET status='failed',error_code=?,updated_at=datetime('now') WHERE id=? AND user_id=?").bind(error.message,id,uid).run();
+    return reply(502,"failed",{code:error.message});
+  }
+  await env.DB.prepare("UPDATE generation_jobs SET status='succeeded',updated_at=datetime('now') WHERE id=? AND user_id=?").bind(id,uid).run();
+  return reply(200,"succeeded",{image});
+}
+
 import {reserveText,settleText} from "./text-credits.js";
 
 // Private one-shot pilot. Client input cannot set the user, price or number of calls.
@@ -178,6 +223,7 @@ async function handle(request, env) {
   }
 
   const url = new URL(request.url);
+  if(request.method==="POST"&&url.pathname==="/api/v1/owner-image-test")return imagePilot(request,env,origin);
   if(request.method==="POST"&&url.pathname==="/api/v1/owner-credit-test")return creditedPilot(request,env,origin);
   if (request.method === "POST" && url.pathname === "/api/v1/text-preview") return preview(request,env,origin);
   if (request.method === "GET" && url.pathname === "/health") {
@@ -188,6 +234,8 @@ async function handle(request, env) {
       creditHistoryVersion: 1,
       creditDemoVersion: 1,
       ownerCreditVersion: 1,
+      ownerImageVersion: 1,
+      ownerImageEnabled: imageEnabled(env,"generate"),
       ownerCreditEnabled: env.OWNER_CREDIT_TEST==="one-shot-v1",
       databaseConfigured: Boolean(env.DB),
       authConfigured: Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY),
@@ -200,7 +248,7 @@ async function handle(request, env) {
     return json({
       products: [
         { id: "text", label: "Тексти та ідеї", status: env.OPENAI_API_KEY ? "public_text_disabled" : "setup_required" },
-        { id: "image", label: "Фото та зображення", status: env.RUNWAYML_API_SECRET ? "provider_key_present_backend_pending" : "setup_required" },
+        { id: "image", label: "Фото та зображення", status: env.OPENAI_API_KEY ? "private_image_ready_public_disabled" : "setup_required" },
         { id: "video", label: "AI-відео", status: env.RUNWAYML_API_SECRET ? "provider_key_present_backend_pending" : "setup_required" },
         { id: "music", label: "AI-музика", status: env.RUNWAYML_API_SECRET ? "provider_key_present_backend_pending" : "setup_required" }
       ],
@@ -218,6 +266,7 @@ async function handle(request, env) {
       const textPreview=await canPreview(env,auth.user);
       return json({ user: auth.user, credits: account?.balance ?? 0, textPreview,
         ownerCreditTest:textPreview&&env.OWNER_CREDIT_TEST==="one-shot-v1",
+        imagePilot:textPreview ? await imagePilotStatus(env,auth.user.id) : undefined,
         photoRemaining:textPreview ? await photoLeft(env) : undefined,
         remaining:textPreview ? await attemptsLeft(env) : undefined }, 200, origin);
     }

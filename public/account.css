@@ -26,3 +26,11 @@
 #creditPrompt,#creditGrant{width:100%;box-sizing:border-box;padding:12px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;font:inherit}
 #creditConsent{width:auto}
 #creditResult{white-space:pre-wrap;overflow-wrap:anywhere}
+
+#imagePilot{border:1px solid var(--line);border-radius:14px;background:#131e33;padding:0 14px}
+#imagePilot summary{cursor:pointer;color:var(--blue);padding:14px 0;font-weight:600}
+#imagePilot small{color:var(--muted)}
+#imagePilot select,#imagePilot textarea{width:100%;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:12px;font:inherit;padding:12px}
+#imagePilot input[type="checkbox"]{width:auto}
+#imagePilot img{max-width:100%;max-height:480px;object-fit:contain;border-radius:14px}
+#imageStatus{white-space:pre-wrap;overflow-wrap:anywhere}

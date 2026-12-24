@@ -85,7 +85,30 @@ const pilotMessages={
   refunded:"Генерація не завершилась. Кредит сайту повернуто.",
   pending:"Результат невідомий. Перевір історію кредитів. Не повторюй запит."
 };
+let imageStates={},imageSequence=0,imagePhoto="",imagePending=false,imageBusy=false;
+function clearImage(){
+  imageSequence++;imagePhoto="";imageStates={};imagePending=imageBusy=false;
+  $("imagePilot").hidden=true;$("imagePilot").open=false;
+  $("imagePrompt").value=$("imageFile").value="";
+  $("imageConsent").checked=false;
+  $("imageFile").disabled=$("imageAction").disabled=false;
+  $("imageResult").hidden=$("imageSource").hidden=$("imageSave").hidden=true;
+  $("imageSource").removeAttribute?.("src");$("imageResult").removeAttribute?.("src");
+  $("imageSave").removeAttribute?.("href");$("imageStatus").textContent="";
+  $("imageSend").disabled=true;
+}
+function renderImage(){
+  const action=$("imageAction").value||"generate",state=imageStates[action];
+  $("imageFileLabel").hidden=action!=="edit";
+  $("imageSource").hidden=action!=="edit"||!imagePhoto;
+  $("imagePilotNote").textContent=state==="ready"?"Один запит. 1024 × 1024, JPEG. Кредити сайту не списуються. Плата за API можлива.":
+    state==="disabled"?"Форма готова. Запити до OpenAI вимкнено. Можна обрати фото й написати опис.":
+    state==="processing"?"Запит прийнято. Не повторюй його.":state?"Тест для цього режиму вже використано.":"Підготовка тесту.";
+  $("imageSend").disabled=busy||imageBusy||imagePending||state!=="ready"||!$("imageConsent").checked||(action==="edit"&&!imagePhoto);
+  $("imageSend").textContent=action==="edit"?"Редагувати з AI":"Створити з AI";
+}
 function clearCredits(){
+  clearImage();
   $("creditPilot").hidden=true;
   $("creditPilot").open=false;
   $("creditResult").textContent=$("creditPrompt").value="";
@@ -147,7 +170,7 @@ function showMode(next){
   $("submit").textContent=t[reset?"send":next];
   $("forgot").hidden=reset;$("returnLogin").hidden=!reset;
 }
-function lock(value){busy=value;document.querySelectorAll("button").forEach(b=>b.disabled=value||(b.id==="pilotSend"&&exhausted));}
+function lock(value){busy=value;document.querySelectorAll("button").forEach(b=>b.disabled=value||(b.id==="pilotSend"&&exhausted));renderImage();}
 function errorKey(error,fallback="error"){
   if(error?.status===429||["over_email_send_rate_limit","over_request_rate_limit"].includes(error?.code))return "rate";
   if(error?.code==="email_not_confirmed")return "confirm";
@@ -190,6 +213,11 @@ async function showSession(session){
       $("pilot").hidden=profile.textPreview!==true;
       $("trialCredits").hidden=profile.textPreview!==true;
       $("creditPilot").hidden=profile.ownerCreditTest!==true;
+      if(profile.textPreview===true){
+        imageStates=profile.imagePilot||{};
+        $("imagePilot").hidden=false;
+        renderImage();
+      }
       $("balanceNote").textContent=profile.textPreview&&lang==="uk"
         ? "Це кредити КРЕАТОР UA. Поповнення OpenAI API на них не впливає. Приватний тест доступний і за нульового балансу сайту."
         : t.pending;
@@ -383,3 +411,65 @@ async function requestCreditPilot(action){
 }
 $("creditGrant").onclick=()=>requestCreditPilot("grant");
 $("creditForm").onsubmit=event=>{event.preventDefault();return requestCreditPilot("generate");};
+
+$("imageAction").onchange=()=>{$("imageConsent").checked=false;renderImage();};
+$("imageConsent").onchange=renderImage;
+$("imageFile").onchange=async()=>{
+  const file=$("imageFile").files[0],seq=++imageSequence;
+  imagePhoto="";imagePending=true;
+  $("imageConsent").checked=false;
+  $("imageSource").hidden=true;
+  $("imageStatus").textContent="";
+  renderImage();
+  let url;
+  try{
+    if(!file||file.size>15*1024*1024||!file.type.startsWith("image/"))throw Error();
+    url=URL.createObjectURL(file);
+    const img=new Image();img.src=url;await img.decode();
+    if(seq!==imageSequence)return;
+    if(!img.naturalWidth||!img.naturalHeight||img.naturalWidth*img.naturalHeight>60000000)throw Error();
+    const scale=Math.min(1,1024/Math.max(img.naturalWidth,img.naturalHeight)),canvas=document.createElement("canvas");
+    canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+    canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+    const ctx=canvas.getContext("2d");
+    ctx.fillStyle="white";ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    const data=canvas.toDataURL("image/jpeg",0.7);
+    if(data.length>1000000||!data.startsWith("data:image/jpeg;base64,"))throw Error();
+    imagePhoto=data;$("imageSource").src=data;
+  }catch{if(seq===imageSequence)$("imageStatus").textContent="Фото не вдалося підготувати. Обери JPG або PNG меншого розміру.";}
+  finally{if(url)URL.revokeObjectURL(url);if(seq===imageSequence){imagePending=false;renderImage();}}
+};
+$("imageForm").onsubmit=async event=>{
+  event.preventDefault();
+  const action=$("imageAction").value,prompt=$("imagePrompt").value.trim();
+  if(busy||imageBusy||imagePending||$("imagePilot").hidden||imageStates[action]!=="ready"||
+    !$("imageConsent").checked||prompt.length<3||prompt.length>1000||(action==="edit"&&!imagePhoto))return;
+  const own=revision,seq=++imageSequence;
+  const body={action,prompt,confirmApiCost:true,...(action==="edit"?{photo:imagePhoto,photoConsent:true}:{})};
+  imageBusy=true;imageStates[action]="processing";$("imageConsent").checked=false;
+  $("imageFile").disabled=$("imageAction").disabled=true;
+  $("imageResult").hidden=$("imageSave").hidden=true;
+  $("imageStatus").textContent="AI працює. Не закривай сторінку…";
+  renderImage();
+  try{
+    const {data}=await client.auth.getSession();
+    if(own!==revision||seq!==imageSequence)return;
+    const response=await fetch("/api/v1/owner-image-test",{method:"POST",headers:{
+      Authorization:"Bearer "+data.session.access_token,"Content-Type":"application/json"},body:JSON.stringify(body)});
+    const result=await response.json();
+    if(own!==revision||seq!==imageSequence)return;
+    if(response.ok&&result.state==="succeeded"&&typeof result.image==="string"&&result.image.startsWith("/9j/")&&result.image.length<=7000000){
+      const src="data:image/jpeg;base64,"+result.image;
+      $("imageResult").src=$("imageSave").href=src;
+      $("imageResult").hidden=$("imageSave").hidden=false;
+      $("imageStatus").textContent="Зображення готове. Збережи його перед закриттям вкладки.";
+      imageStates[action]="succeeded";
+    }else{
+      $("imageStatus").textContent=result.code==="permission"?"OpenAI не дозволив запит. Можливо, потрібна перевірка організації.":
+        result.state==="failed"?"OpenAI відхилив запит.":"Результат невідомий або тест уже використано. Не повторюй запит.";
+      imageStates[action]=result.state==="failed"?"failed":"processing";
+    }
+  }catch{if(own===revision&&seq===imageSequence)$("imageStatus").textContent="Зв’язок перервано. Результат невідомий.";}
+  finally{if(own===revision&&seq===imageSequence){imageBusy=false;$("imageFile").disabled=$("imageAction").disabled=false;renderImage();}}
+};

@@ -3,19 +3,19 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 const read=ext=>readFileSync(new URL('../../public/account.'+ext,import.meta.url),'utf8');
-async function open(owner){
+async function open(owner,imagePilot={generate:'disabled',edit:'disabled'}){
   const els=Object.fromEntries([...read('html').matchAll(/ id="([^"]+)"/g)].map(m=>[m[1],{classList:{toggle(){}},setAttribute(){}}]));
   let callback;
-  const timers=[],requests=[];
+  const timers=[],requests=[],posted=[];
   const auth={onAuthStateChange(fn){callback=fn},getSession:async()=>({data:{session:{access_token:"mock"}}}),getUser:async()=>({data:{user:{}}})};
   runInNewContext(read('js'),{
     document:{documentElement:{},getElementById:id=>els[id],querySelectorAll:()=>[]},
     navigator:{language:"uk"},location:{origin:'https://example.org',hash:''},URLSearchParams,
     setTimeout:fn=>timers.push(fn),window:{supabase:{createClient:()=>({auth})}},
-    fetch:async url=>{requests.push(url);return Response.json({user:{id:"mine"},credits:7,textPreview:owner,remaining:0})}
+    fetch:async (url,options)=>{requests.push(url);if(url==="/api/v1/owner-image-test"){posted.push(JSON.parse(options.body));return Response.json({state:"succeeded",image:"/9j/test"});}return Response.json({user:{id:"mine"},credits:7,textPreview:owner,remaining:0,imagePilot})}
   });
   await new Promise(resolve=>setImmediate(resolve));
-  return {els,requests,finish:()=>timers.shift()(),logout:()=>callback('SIGNED_OUT')};
+  return {els,requests,posted,finish:()=>timers.shift()(),logout:()=>callback('SIGNED_OUT')};
 }
 test("credit rehearsal is local, bounded and reset on sign out",async()=>{
   const {els:e,requests,finish,logout}=await open(true);
@@ -39,4 +39,36 @@ test("credit rehearsal is local, bounded and reset on sign out",async()=>{
 test("regular accounts have no credit rehearsal",async()=>{
   const {els}=await open(false);
   assert.equal(els.trialCredits.hidden,true);
+});
+
+test("private image pilot is visible only to the owner and cannot send when disabled",async()=>{
+  const {els:e,requests,logout}=await open(true);
+  assert.equal(e.imagePilot.hidden,false);
+  e.imageAction.value="generate";e.imagePrompt.value="A blue flower";
+  e.imageConsent.checked=true;e.imageConsent.onchange();
+  assert.equal(e.imageSend.disabled,true);
+  await e.imageForm.onsubmit({preventDefault(){}});
+  assert.deepEqual(requests,["/api/v1/me"]);
+  logout();
+  assert.equal(e.imagePilot.hidden,true);
+  assert.equal(e.imagePrompt.value,"");
+  const {els:other}=await open(false,{generate:"ready"});
+  assert.equal(other.imagePilot.hidden,true);
+});
+test("enabled image pilot requires consent and sends a single request",async()=>{
+  const {els:e,posted}=await open(true,{generate:"ready",edit:"disabled"});
+  e.imageAction.value="generate";e.imageAction.onchange();e.imagePrompt.value="A blue flower";
+  await e.imageForm.onsubmit({preventDefault(){}});
+  assert.equal(posted.length,0);
+  e.imageConsent.checked=true;e.imageConsent.onchange();
+  assert.equal(e.imageSend.disabled,false);
+  await Promise.all([e.imageForm.onsubmit({preventDefault(){}}),e.imageForm.onsubmit({preventDefault(){}})]);
+  assert.equal(posted.length,1);
+  assert.equal(posted[0].confirmApiCost,true);
+  assert.equal(e.imageResult.hidden,false);
+  assert.equal(e.imageSave.hidden,false);
+  assert.equal(e.imageSend.disabled,true);
+  e.imageAction.value="edit";e.imageAction.onchange();
+  assert.equal(e.imageFileLabel.hidden,false);
+  assert.equal(e.imageSend.disabled,true);
 });
