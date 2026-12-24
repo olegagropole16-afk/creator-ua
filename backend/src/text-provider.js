@@ -9,6 +9,20 @@ export function textInput({prompt, mode="text", language="en", tone="creative"}=
   return {prompt:prompt.trim(),mode,language,tone};
 }
 
+// Never forward upstream messages: they can contain credentials or user input.
+export class PreviewFailure extends Error {}
+export function failureKind(status, error) {
+  const code=error?.code;
+  if (code==="credit_balance_exhausted") return "empty_balance";
+  if (code==="model_not_found") return "model";
+  if (code==="invalid_api_key" || status===401) return "authentication";
+  if (code==="insufficient_quota" || error?.type==="insufficient_quota" || status===402) return "quota";
+  if (status===403) return "permission";
+  if (status===429) return "rate";
+  if (status===400) return "request";
+  return "provider_failure";
+}
+
 export async function generateText(env, input, fetcher=fetch) {
   const cleaned=textInput(input);
   if (!env.OPENAI_API_KEY || !env.OPENAI_TEXT_MODEL) throw new Error("Provider not configured");
@@ -24,9 +38,12 @@ export async function generateText(env, input, fetcher=fetch) {
       store:false
     })
   });
-  if (!response.ok) throw new Error("Provider request failed");
+  if (!response.ok) {
+    const body=await response.json().catch(()=>null);
+    throw new PreviewFailure(failureKind(response.status,body?.error));
+  }
   const data=await response.json();
-  if (data.status!=="completed") throw new Error("Provider response incomplete");
+  if (data.status!=="completed") throw new PreviewFailure("incomplete");
   const text=(data.output||[]).filter(x=>x.type==="message"&&x.role==="assistant").flatMap(x=>x.content||[]).filter(x=>x.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join("\n").trim();
   if(!text)throw new Error("No text returned");
   return {text,usage:{inputTokens:data.usage?.input_tokens??null,outputTokens:data.usage?.output_tokens??null}};

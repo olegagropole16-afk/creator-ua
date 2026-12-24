@@ -1,10 +1,15 @@
-import {generateText, textInput} from "./text-provider.js";
+import {generateText, textInput, PreviewFailure} from "./text-provider.js";
 
 async function canPreview(env,user) {
   if (!user.id || !env.OPENAI_API_KEY || !env.OPENAI_TEXT_MODEL || !env.TEXT_PREVIEW_ID_HASH) return false;
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(user.id));
   const hex = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,"0")).join("");
   return hex === env.TEXT_PREVIEW_ID_HASH;
+}
+
+async function attemptsLeft(env) {
+  const row = await env.DB.prepare("SELECT count(*) AS used FROM generation_jobs WHERE idempotency_key GLOB ?").bind("private-text:*").first();
+  return Math.max(0, 3-row.used);
 }
 
 // One private pilot, three attempts total, including failed requests.
@@ -32,15 +37,16 @@ async function preview(request,env,origin) {
     HAVING count(*) < 3 AND count(CASE WHEN status='processing' AND created_at > datetime('now','-2 minutes') THEN 1 END)=0
     ON CONFLICT(idempotency_key) DO NOTHING
   `).bind(id,auth.user.id,env.OPENAI_TEXT_MODEL).run();
-  if (claim.meta.changes !== 1) return fail(429);
+  if (claim.meta.changes !== 1) return json({error:"busy_or_limit",remaining:await attemptsLeft(env)},429,origin);
   let output;
   try { output = await generateText(env,input); }
-  catch {
-    await env.DB.prepare("UPDATE generation_jobs SET status='failed',error_code='provider_failure',updated_at=datetime('now') WHERE id=?").bind(id).run();
-    return fail(502);
+  catch (err) {
+    const error=err instanceof PreviewFailure ? err.message : "provider_failure";
+    await env.DB.prepare("UPDATE generation_jobs SET status='failed',error_code=?,updated_at=datetime('now') WHERE id=?").bind(error,id).run();
+    return json({error,remaining:await attemptsLeft(env)},502,origin);
   }
   await env.DB.prepare("UPDATE generation_jobs SET status='succeeded',updated_at=datetime('now') WHERE id=?").bind(id).run();
-  return json({text:output.text},200,origin);
+  return json({text:output.text,remaining:await attemptsLeft(env)},200,origin);
 }
 
 const json = (data, status = 200, origin = "*") =>
@@ -120,7 +126,7 @@ async function handle(request, env) {
     return json({
       service: "creator-ua-api",
       status: "scaffold",
-      textPreviewVersion: 2,
+      textPreviewVersion: 3,
       databaseConfigured: Boolean(env.DB),
       authConfigured: Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY),
       generationEnabled: false,
@@ -147,7 +153,9 @@ async function handle(request, env) {
       const account = await env.DB.prepare(
         "SELECT balance, updated_at FROM credit_accounts WHERE user_id = ?"
       ).bind(auth.user.id).first();
-      return json({ user: auth.user, credits: account?.balance ?? 0, textPreview: await canPreview(env,auth.user) }, 200, origin);
+      const textPreview=await canPreview(env,auth.user);
+      return json({ user: auth.user, credits: account?.balance ?? 0, textPreview,
+        remaining:textPreview ? await attemptsLeft(env) : undefined }, 200, origin);
     }
     const ledger = await env.DB.prepare(
       "SELECT id, amount, entry_type, reference_id, description, created_at FROM credit_ledger WHERE user_id = ? ORDER BY created_at DESC LIMIT 100"

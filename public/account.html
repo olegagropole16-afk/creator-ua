@@ -10,7 +10,7 @@
 <title>КРЕАТОР UA — Особистий кабінет</title>
 <link rel="stylesheet" href="/account.css">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
-<script defer src="/account.js"></script>
+<script defer src="/account.js?v=3"></script>
 </head>
 <body>
 <header><a class="brand" href="/"><span class="logo">✦</span> КРЕАТОР <span>UA</span></a><a href="/" data-i="back">На головну</a></header>
@@ -43,6 +43,7 @@
 <details id="accountInfo" hidden><summary>ID</summary><code id="accountId"></code></details>
 <form id="pilot" hidden>
 <label><span id="pilotTitle"></span><textarea id="pilotPrompt" required minlength="3" maxlength="4000" rows="4"></textarea></label>
+<strong id="attempts" aria-live="polite"></strong>
 <small id="pilotNote"></small>
 <button class="primary" id="pilotSend" type="submit"></button>
 <div id="pilotResult" role="status"></div>

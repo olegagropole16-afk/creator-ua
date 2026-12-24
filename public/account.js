@@ -26,7 +26,7 @@ function showMode(next){
   $("submit").textContent=t[reset?"send":next];
   $("forgot").hidden=reset;$("returnLogin").hidden=!reset;
 }
-function lock(value){busy=value;document.querySelectorAll("button").forEach(b=>b.disabled=value);}
+function lock(value){busy=value;document.querySelectorAll("button").forEach(b=>b.disabled=value||(b.id==="pilotSend"&&exhausted));}
 function errorKey(error,fallback="error"){
   if(error?.status===429||["over_email_send_rate_limit","over_request_rate_limit"].includes(error?.code))return "rate";
   if(error?.code==="email_not_confirmed")return "confirm";
@@ -64,6 +64,7 @@ async function showSession(session){
       $("accountId").textContent=profile.user.id;
       $("accountInfo").hidden=false;
       $("pilot").hidden=profile.textPreview!==true;
+      displayAttempts(profile.remaining);
     }
   }catch{
     if(own===revision&&$("profile").hidden){showMode("login");showStatus("unavailable",true);}
@@ -147,11 +148,34 @@ const pilotLabels={
  fr:["Test privé · Sur quoi écrire ?", "Envoi à OpenAI. 3 essais, erreurs comprises. Aucun crédit débité. Frais API possibles.", "Créer le texte","Limite atteinte ou demande en cours.","Texte indisponible."]
 }[lang] || [];
 ["pilotTitle","pilotNote","pilotSend"].forEach((id,i)=>$(id).textContent=pilotLabels[i]);
-let sending=false;
+let sending=false, exhausted=false;
+function displayAttempts(n){
+  const label=({uk:"Залишилося спроб",en:"Attempts left",pl:"Pozostałe próby",es:"Intentos restantes",de:"Verbleibende Versuche",fr:"Essais restants"})[lang];
+  $("attempts").textContent=Number.isInteger(n) ? label+" · "+n+" / 3" : "";
+  exhausted=n===0;
+  $("pilotSend").disabled=exhausted||sending;
+}
+function previewError(status,code){
+  if(status===429)return pilotLabels[3];
+  const reasons={
+    empty_balance:"На балансі OpenAI API немає коштів.",
+    quota:"Вичерпано квоту OpenAI API. Перевір баланс і ліміти проєкту.",
+    permission:"OpenAI відмовив у доступі. Перевір дозволи ключа та проєкту.",
+    authentication:"OpenAI не підтвердив доступ. Перевір ключ і налаштування проєкту.",
+    model:"Модель недоступна для цього проєкту.",
+    rate:"OpenAI обмежив частоту запитів. Перевір ліміти.",
+    request:"OpenAI відхилив запит. Перевір текст і параметри.",
+    incomplete:"OpenAI повернув незавершену відповідь.",
+    provider_failure:"Збій під час звернення до OpenAI. Причину не уточнено."
+  };
+  if(lang==="uk"&&status===502&&Object.hasOwn(reasons,code))return reasons[code];
+  if(lang==="uk"&&status===401)return "Увійди в кабінет ще раз.";
+  return pilotLabels[4]+" ("+status+(Object.hasOwn(reasons,code)?" · "+code:"")+")";
+}
 $("pilot").onsubmit=async event=>{
   event.preventDefault();
   const prompt=$("pilotPrompt").value.trim();
-  if(sending||$("pilot").hidden||prompt.length<3)return;
+  if(exhausted||sending||$("pilot").hidden||prompt.length<3)return;
   const own=revision;
   sending=$("pilotSend").disabled=true;
   $("pilotResult").textContent=t.loading;
@@ -163,7 +187,10 @@ $("pilot").onsubmit=async event=>{
       body:JSON.stringify({prompt,language:lang})
     });
     const result=await response.json();
-    if(own===revision)$("pilotResult").textContent=response.ok&&result.text?result.text:pilotLabels[response.status===429?3:4];
+    if(own===revision){
+      if(Number.isInteger(result.remaining))displayAttempts(result.remaining);
+      $("pilotResult").textContent=response.ok&&result.text?result.text:previewError(response.status,result.error);
+    }
   }catch{if(own===revision)$("pilotResult").textContent=pilotLabels[4];}
-  finally{sending=$("pilotSend").disabled=false;}
+  finally{sending=false;$("pilotSend").disabled=exhausted;}
 };
