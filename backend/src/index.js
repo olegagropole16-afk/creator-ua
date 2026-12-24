@@ -15,24 +15,36 @@ async function attemptsLeft(env) {
   return Math.max(0, row.remaining);
 }
 
+async function photoLeft(env) {
+  const row=await env.DB.prepare("SELECT count(*) AS used FROM generation_jobs WHERE idempotency_key=?").bind("private-photo:0").first();
+  return row.used ? 0 : 1;
+}
+
+// One separate manual photo request, with explicit consent, for the same owner.
 // One private pilot, three original attempts and at most three manual retries.
 // Claim before calling the provider. No prompt, output or token is logged.
 async function preview(request,env,origin) {
   const fail = status => json({error:"Text preview unavailable"},status,origin);
   if (!request.headers.get("content-type")?.startsWith("application/json")) return fail(415);
   const size = Number(request.headers.get("content-length"));
-  if (!size || size > 16384) return fail(413);
+  if (!size || size > 1050000) return fail(413);
   const auth = await requireUser(request,env);
   if (auth.error) return fail(auth.status);
   if (!(await canPreview(env,auth.user))) return fail(403);
   let input;
   try {
-    const {prompt,language,mode="text",tone="creative"} = await request.json();
+    const {prompt,language,mode="text",tone="creative",photo,photoConsent} = await request.json();
     if (typeof language !== "string" || typeof mode !== "string" || typeof tone !== "string") return fail(400);
-    input = textInput({prompt,language,mode,tone});
+    if(photo!==undefined && photoConsent!==true)return fail(400);
+    input = textInput({prompt,language,mode,tone,photo});
   } catch { return fail(400); }
   const id = crypto.randomUUID();
-  const claim = await env.DB.prepare(`
+  const extra=input.photo ? {photoRemaining:0} : {};
+  const claim = input.photo ? await env.DB.prepare(`
+    INSERT INTO generation_jobs (id,user_id,modality,status,provider,model,idempotency_key,created_at,updated_at)
+    VALUES (?,?,'text','processing','openai',?,'private-photo:0',datetime('now'),datetime('now'))
+    ON CONFLICT(idempotency_key) DO NOTHING
+  `).bind(id,auth.user.id,env.OPENAI_TEXT_MODEL).run() : await env.DB.prepare(`
     INSERT INTO generation_jobs
       (id,user_id,modality,status,provider,model,idempotency_key,created_at,updated_at)
     SELECT ?,?,'text','processing','openai',?, 'private-text:' || count(*),datetime('now'),datetime('now')
@@ -40,16 +52,16 @@ async function preview(request,env,origin) {
     HAVING count(*) < ${limitSQL} AND count(CASE WHEN status='processing' AND created_at > datetime('now','-2 minutes') THEN 1 END)=0
     ON CONFLICT(idempotency_key) DO NOTHING
   `).bind(id,auth.user.id,env.OPENAI_TEXT_MODEL).run();
-  if (claim.meta.changes !== 1) return json({error:"busy_or_limit",remaining:await attemptsLeft(env)},429,origin);
+  if (claim.meta.changes !== 1) return json({error:"busy_or_limit",...extra,remaining:await attemptsLeft(env)},429,origin);
   let output;
   try { output = await generateText(env,input); }
   catch (err) {
     const error=err instanceof PreviewFailure ? err.message : "provider_failure";
     await env.DB.prepare("UPDATE generation_jobs SET status='failed',error_code=?,updated_at=datetime('now') WHERE id=?").bind(error,id).run();
-    return json({error,remaining:await attemptsLeft(env)},502,origin);
+    return json({error,...extra,remaining:await attemptsLeft(env)},502,origin);
   }
   await env.DB.prepare("UPDATE generation_jobs SET status=?,error_code=?,updated_at=datetime('now') WHERE id=?").bind(output.partial?"failed":"succeeded",output.partial?"length_limit":null,id).run();
-  return json({text:output.text,partial:output.partial,remaining:await attemptsLeft(env)},200,origin);
+  return json({text:output.text,partial:output.partial,...extra,remaining:await attemptsLeft(env)},200,origin);
 }
 
 const json = (data, status = 200, origin = "*") =>
@@ -129,7 +141,7 @@ async function handle(request, env) {
     return json({
       service: "creator-ua-api",
       status: "scaffold",
-      textPreviewVersion: 6,
+      textPreviewVersion: 7,
       databaseConfigured: Boolean(env.DB),
       authConfigured: Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY),
       generationEnabled: false,
@@ -158,6 +170,7 @@ async function handle(request, env) {
       ).bind(auth.user.id).first();
       const textPreview=await canPreview(env,auth.user);
       return json({ user: auth.user, credits: account?.balance ?? 0, textPreview,
+        photoRemaining:textPreview ? await photoLeft(env) : undefined,
         remaining:textPreview ? await attemptsLeft(env) : undefined }, 200, origin);
     }
     const ledger = await env.DB.prepare(

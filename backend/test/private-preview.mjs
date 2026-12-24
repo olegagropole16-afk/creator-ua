@@ -88,3 +88,27 @@ await assert.rejects(generateText(env,input,incomplete("max_output_tokens","")),
 await assert.rejects(generateText(env,input,incomplete("content_filter","hidden")),/filtered/);
 await assert.rejects(generateText(env,input,incomplete("unknown","hidden")),/incomplete/);
 console.log("Partial text tests passed");
+
+const photo="data:image/jpeg;base64,"+btoa("\xff\xd8\xff"+"x".repeat(32)+"\xff\xd9");
+fail=false;
+assert.equal((await (await call()).json()).photoRemaining,1);
+assert.equal((await call("test",true,{photo})).status,400);
+assert.equal((await call("test",true,{photoConsent:true,photo:"https://example.org/img"})).status,400);
+subject="other";
+assert.equal((await call("test",true,{photoConsent:true,photo})).status,403);
+subject="owner";
+assert.equal(calls,7);
+const answer=await (await call("test",true,{photoConsent:true,photo})).json();
+assert.equal(answer.photoRemaining,0);
+assert.equal(answer.remaining,0);
+assert.equal(answer.text,"Привіт");
+assert.equal((await call("test",true,{photoConsent:true,photo})).status,429);
+assert.equal(calls,8);
+assert.equal((await (await call()).json()).photoRemaining,0);
+await generateText(env,{...input,photo},async(_,opts)=>{
+  const content=JSON.parse(opts.body).input[0].content;
+  assert.equal(content[1].image_url,photo);
+  assert.equal(content[0].text,"Test");
+  return Response.json({status:"completed",output:[{type:"message",role:"assistant",content:[{type:"output_text",text:"Result"}]}]});
+});
+console.log("Photo preview tests passed");

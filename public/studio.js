@@ -23,11 +23,17 @@
     $("aiMessage").textContent="";
     $("output").scrollIntoView({block:"nearest"});
   }
+  let photoLeft=0;
+  const hasPhoto=()=>window.creatorCapture?.hasPhoto()===true;
+  const available=()=>hasPhoto()?photoLeft:left;
   function render(){
     const l=labels();
     $("aiLabel").textContent=l[0]+" · "+l[2]+" "+left+"/3";
     $("aiNote").textContent=l[3]+" "+l[10];
-    $("aiRun").disabled=busy||left<1;
+    if(window.creatorCapture){
+      $("aiLabel").textContent=l[0]+" · "+l[2]+" · "+({uk:"Текст",pl:"Tekst",fr:"Texte",es:"Texto"}[currentLang()]||"Text")+" "+left+"/3 · "+({uk:"Фото",pl:"Zdjęcie",es:"Foto",de:"Foto"}[currentLang()]||"Photo")+" "+photoLeft+"/1";
+    }
+    $("aiRun").disabled=busy||available()<1;
     $("aiRun").textContent=busy?l[6]:l[1];
     $("aiSummary").textContent=l[4]+" ("+items.length+")";
     $("aiForget").textContent=l[5];
@@ -47,6 +53,7 @@
     if(!hasResult)$("output").textContent="…";
   }
   function reset(){
+    window.creatorCapture?.clear();
     version++;
     owner=subject="";
     items=[];
@@ -69,6 +76,8 @@
   if(epoch!==version||!profile.textPreview||!Number.isInteger(profile.remaining))return;
   owner=profile.user.id;
   left=profile.remaining;
+  photoLeft=profile.photoRemaining===1?1:0;
+  window.addEventListener?.("creator-photo",()=>{if(owner){$("aiMessage").textContent="";render();}});
   try{
     const old=JSON.parse(sessionStorage.getItem(key));
     if(old?.user===owner&&Array.isArray(old.items))items=old.items.filter(x=>typeof x?.text==="string"&&Number.isFinite(x.date)).slice(0,10);
@@ -79,11 +88,14 @@
     render();
   };
   $("aiRun").onclick=async()=>{
-    if(!owner||busy||!left)return;
+    if(!owner||busy||!available())return;
     const prompt=$("prompt").value.trim(), language=currentLang();
     if(prompt.length<3){$("aiMessage").textContent=labels()[7];return;}
     const tone=["creative","professional","friendly","energetic"][$("tone").selectedIndex];
-    const body=JSON.stringify({prompt,language,tone,mode});
+    const media=window.creatorCapture?.selection() || {};
+    if(media.blocked){$("aiMessage").textContent=media.blocked;return;}
+    const body=JSON.stringify({prompt,language,tone,mode,...media});
+    window.creatorCapture?.lock(true);
     const own=version;
     busy=true;
     $("aiMessage").textContent="";
@@ -95,6 +107,7 @@
       const r=await fetch("/api/v1/text-preview",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body});
       const result=await r.json();
       if(version!==own)return;
+      if(result.photoRemaining===0)photoLeft=0;
       if(Number.isInteger(result.remaining))left=result.remaining;
       if(!r.ok||!result.text){
         const errors={empty_balance:"Баланс OpenAI API вичерпано.",quota:"Перевір квоту OpenAI API.",permission:"Перевір дозволи ключа OpenAI.",authentication:"OpenAI не підтвердив доступ.",model:"Модель недоступна.",rate:"Перевищено частоту запитів.",length_limit:"Досягнуто ліміту довжини.",filtered:"Відповідь зупинено фільтром вмісту.",busy_or_limit:"Спроби вичерпано або запит обробляється."};
@@ -108,6 +121,7 @@
       show(text);
     }catch{if(own===version)$("aiMessage").textContent=labels()[9];}
     finally{
+      window.creatorCapture?.lock(false);
       busy=false;
       $("generate").disabled=$("clearoutput").disabled=false;
       if(owner)render();
