@@ -142,6 +142,7 @@ async function handle(request, env) {
       service: "creator-ua-api",
       status: "scaffold",
       textPreviewVersion: 7,
+      creditHistoryVersion: 1,
       databaseConfigured: Boolean(env.DB),
       authConfigured: Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY),
       generationEnabled: false,
@@ -173,10 +174,20 @@ async function handle(request, env) {
         photoRemaining:textPreview ? await photoLeft(env) : undefined,
         remaining:textPreview ? await attemptsLeft(env) : undefined }, 200, origin);
     }
-    const ledger = await env.DB.prepare(
-      "SELECT id, amount, entry_type, reference_id, description, created_at FROM credit_ledger WHERE user_id = ? ORDER BY created_at DESC LIMIT 100"
-    ).bind(auth.user.id).all();
-    return json({ entries: ledger.results || [] }, 200, origin);
+    // Read balance and transactions from the same snapshot, including empty accounts.
+    const ledger = await env.DB.prepare(`
+      SELECT a.balance, l.id, l.amount, l.entry_type, l.created_at,
+        CASE WHEN l.entry_type='reservation' AND j.status='succeeded'
+          THEN 'capture' ELSE l.entry_type END AS display_type
+      FROM credit_accounts a LEFT JOIN credit_ledger l ON l.user_id=a.user_id
+      LEFT JOIN generation_jobs j ON j.id=l.reference_id AND j.user_id=a.user_id
+      WHERE a.user_id=? ORDER BY l.created_at DESC, l.rowid DESC LIMIT 100
+    `).bind(auth.user.id).all();
+    const rows=ledger.results;
+    if(!rows?.length)return json({error:"Account unavailable"},503,origin);
+    const entries=rows.filter(row=>row.id).map(({id,amount,entry_type,display_type,created_at})=>
+      ({id,amount,entry_type,display_type,created_at}));
+    return json({userId:auth.user.id,balance:rows[0].balance,entries},200,origin);
   }
 
   if (request.method === "POST" && url.pathname === "/api/v1/generations/validate") {

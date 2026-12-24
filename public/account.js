@@ -12,7 +12,60 @@ let mode="login", client, busy=false, recovering=false, revision=0;
 const redirectTo=location.origin+"/account";
 const initialHash=new URLSearchParams(location.hash.slice(1));
 const callbackError=initialHash.has("error")||initialHash.has("error_description");
+const [historyTitle,emptyHistory,historyError,...entryNames]={
+  uk:["Історія кредитів","Операцій поки немає.","Не вдалося завантажити історію. Закрий і відкрий її ще раз.","Нарахування","Покупка","Резерв","Списання","Повернення","Коригування","Термін дії минув"],
+  en:["Credit history","No transactions yet.","Close and reopen to retry.","Grant","Purchase","Hold","Charge","Refund","Adjustment","Expired"],
+  pl:["Historia kredytów","Brak operacji.","Zamknij i otwórz ponownie, aby spróbować jeszcze raz.","Przyznanie","Zakup","Rezerwacja","Obciążenie","Zwrot","Korekta","Wygasłe"],
+  de:["Guthabenverlauf","Noch keine Buchungen.","Zum erneuten Laden schließen und öffnen.","Gutschrift","Kauf","Reservierung","Abbuchung","Erstattung","Korrektur","Abgelaufen"],
+  es:["Historial de créditos","Sin movimientos.","Cierra y vuelve a abrir para reintentar.","Bonificación","Compra","Reserva","Cargo","Devolución","Ajuste","Caducidad"],
+  fr:["Historique des crédits","Aucune opération.","Fermez et rouvrez pour réessayer.","Attribution","Achat","Réservation","Débit","Remboursement","Correction","Expiration"]
+}[lang];
+const entryTypes=["grant","purchase","reservation","capture","refund","adjustment","expiry"];
+const historyPanel=$("creditHistory"),creditRows=$("creditRows");
+$("creditTitle").textContent=historyTitle;
+let historyRequest=0;
+function clearCredits(){
+  historyRequest++;
+  historyPanel.hidden=true;
+  historyPanel.open=false;
+  creditRows.textContent="";
+  $("balance").textContent="—";
+}
+historyPanel.ontoggle=async()=>{
+  const request=++historyRequest,sessionRevision=revision;
+  creditRows.textContent="";
+  if(historyPanel.hidden||!historyPanel.open)return;
+  const current=()=>request===historyRequest&&sessionRevision===revision&&historyPanel.open&&!historyPanel.hidden;
+  creditRows.textContent=t.loading;
+  try{
+    const {data}=await client.auth.getSession();
+    if(!current())return;
+    const response=await fetch("/api/v1/credits",{cache:"no-store",headers:{Authorization:"Bearer "+data.session.access_token}});
+    if(!response.ok)throw Error();
+    const {entries,userId,balance}=await response.json();
+    if(!current())return;
+    if(!userId||userId!==$("accountId").textContent||!Number.isSafeInteger(balance)||balance<0||!Array.isArray(entries))throw Error();
+    const list=document.createDocumentFragment();
+    for(const entry of entries){
+      const label=entryNames[entryTypes.indexOf(entry.display_type||entry.entry_type)];
+      if(!label||!Number.isSafeInteger(entry.amount))throw Error();
+      const row=document.createElement("div"),amount=document.createElement("strong"),date=document.createElement("small");
+      row.textContent=label;
+      amount.textContent=(entry.amount>0?"+":"")+entry.amount;
+      if(entry.amount>0)amount.className="positive";
+      const value=entry.created_at;
+      const time=new Date(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(value)?value.replace(" ","T")+"Z":value);
+      date.textContent=Number.isFinite(time.getTime())?time.toLocaleString(lang):"—";
+      row.append(amount,date);
+      list.append(row);
+    }
+    $("balance").textContent=String(balance);
+    creditRows.textContent=entries.length?"":emptyHistory;
+    creditRows.append(list);
+  }catch{if(current())creditRows.textContent=historyError;}
+};
 function showMode(next){
+  clearCredits();
   mode=next;
   $("auth").hidden=false;$("profile").hidden=true;$("recovery").hidden=true;
   $("heading").textContent=next==="reset"?t.reset:t.heading;
@@ -34,11 +87,13 @@ function errorKey(error,fallback="error"){
   return fallback;
 }
 function showRecovery(){
+  clearCredits();
   recovering=true;revision++;
   $("auth").hidden=true;$("profile").hidden=true;$("recovery").hidden=false;$("heading").textContent=t.recoveryHeading;
   showStatus();
 }
 async function showSession(session){
+  clearCredits();
   const own=++revision;
   if(!session){recovering=false;showMode("login");return;}
   if(recovering)return;
@@ -63,6 +118,7 @@ async function showSession(session){
       $("balance").textContent=String(profile.credits);
       $("accountId").textContent=profile.user.id;
       $("accountInfo").hidden=false;
+      historyPanel.hidden=false;
       $("pilot").hidden=profile.textPreview!==true;
       $("balanceNote").textContent=profile.textPreview&&lang==="uk"
         ? "Це кредити КРЕАТОР UA. Поповнення OpenAI API на них не впливає. Приватний тест доступний і за нульового балансу сайту."

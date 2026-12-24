@@ -8,9 +8,9 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0; style-src 'self'; connect-src 'self' https://motjgrcobujzfhjbfgkg.supabase.co; img-src 'self'; base-uri 'none'; form-action 'self'">
 <title>КРЕАТОР UA — Особистий кабінет</title>
-<link rel="stylesheet" href="/account.css">
+<link rel="stylesheet" href="/account.css?v=9">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
-<script defer src="/account.js?v=6"></script>
+<script defer src="/account.js?v=9"></script>
 </head>
 <body>
 <header><a class="brand" href="/"><span class="logo">✦</span> КРЕАТОР <span>UA</span></a><a href="/" data-i="back">На головну</a></header>
@@ -40,6 +40,10 @@
 <div class="profile"><span data-i="email">Електронна пошта</span><strong id="profileEmail"></strong></div>
 <div class="profile"><span data-i="credits">Кредити</span><strong id="balance">—</strong></div>
 <p class="muted" id="balanceNote" data-i="pending">Кредитна система ще налаштовується. Покупки недоступні.</p>
+<details id="creditHistory" hidden>
+<summary id="creditTitle">Історія кредитів</summary>
+<div id="creditRows" aria-live="polite"></div>
+</details>
 <details id="accountInfo" hidden><summary>ID</summary><code id="accountId"></code></details>
 <form id="pilot" hidden>
 <label><span id="pilotTitle"></span><textarea id="pilotPrompt" required minlength="3" maxlength="4000" rows="4"></textarea></label>

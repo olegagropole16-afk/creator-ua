@@ -5,3 +5,10 @@
 #pilotPrompt{box-sizing:border-box;width:100%;background:#101828;color:white;border:1px solid var(--line);padding:12px;border-radius:12px;font:inherit;font-size:16px;resize:vertical}
 #pilotResult{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
 #pilot small{color:var(--muted)}
+
+#creditHistory{border:1px solid var(--line);border-radius:14px;padding:0 14px}
+#creditTitle{padding:14px 0;color:var(--blue);cursor:pointer;font-weight:600}
+#creditRows{max-height:22rem;overflow:auto;padding-bottom:12px;color:var(--muted)}
+#creditRows>div{display:grid;grid-template-columns:1fr auto;gap:2px 8px;border-top:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere;color:var(--text)}
+#creditRows small{grid-column:1/-1;color:var(--muted)}
+#creditRows .positive{color:#90e5c9}

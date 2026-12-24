@@ -7,7 +7,7 @@ for(const name of ["0001_init","0002_credit_ledger_triggers"])
   db.exec(readFileSync(new URL("../migrations/"+name+".sql",import.meta.url),"utf8"));
 const env={SUPABASE_URL:"https://auth.example",SUPABASE_ANON_KEY:"test",
   DB:{prepare(sql){const q=db.prepare(sql);return {bind(...args){return {
-    first:()=>q.get(...args),run:()=>({meta:q.run(...args)})};}};}}};
+    read:sql.trimStart().startsWith("SELECT"),all:()=>({results:q.all(...args)}),first:()=>q.get(...args),run:()=>({meta:q.run(...args)})};}};}}};
 let calls=0,fail=false,subject="owner";
 globalThis.fetch=async (url,opts)=>{
   if(String(url).startsWith(env.SUPABASE_URL))return Response.json({id:subject});
@@ -112,3 +112,45 @@ await generateText(env,{...input,photo},async(_,opts)=>{
   return Response.json({status:"completed",output:[{type:"message",role:"assistant",content:[{type:"output_text",text:"Result"}]}]});
 });
 console.log("Photo preview tests passed");
+
+import {reserveText,settleText} from "../src/text-credits.js";
+import {simulateInvoice} from "../src/billing-sandbox.js";
+env.DB.batch=async statements=>{
+  db.exec("BEGIN");
+  try{
+    const result=statements.map(s=>s.read?s.all():s.run());
+    db.exec("COMMIT");
+    return result;
+  }catch(e){db.exec("ROLLBACK");throw e;}
+};
+function historyRequest(auth=true){
+  return api.fetch(new Request("https://example.org/api/v1/credits?user_id="+profile.user.id,
+    {headers:auth?{Authorization:"Bearer test"}:{}}),env);
+}
+async function history(){
+  const res=await historyRequest();
+  assert.equal(res.status,200);
+  assert.equal(res.headers.get("cache-control"),"no-store");
+  return res.json();
+}
+subject="owner";
+assert.equal((await historyRequest(false)).status,401);
+assert.deepEqual(await history(),{userId:profile.user.id,balance:0,entries:[]});
+const uid=profile.user.id;
+await simulateInvoice(env.DB,{userId:uid,plan:"pro",invoiceId:"one"},
+  {id:"one",invoiceId:"one",currency:"USD",amountMinor:999,status:"paid"});
+const failedHold=await reserveText(env.DB,uid,"mock-failure",2);
+assert.equal((await history()).balance,298);
+assert.equal((await history()).entries[0].display_type,"reservation");
+await settleText(env.DB,uid,failedHold.jobId,"failed");
+assert.equal((await history()).balance,300);
+const goodHold=await reserveText(env.DB,uid,"mock-success",2);
+await settleText(env.DB,uid,goodHold.jobId,"succeeded");
+const resultHistory=await history();
+assert.equal(resultHistory.balance,298);
+assert.deepEqual(resultHistory.entries.map(e=>[e.display_type,e.amount]),
+  [["capture",-2],["refund",2],["reservation",-2],["purchase",300]]);
+subject="other";
+assert.deepEqual((await history()).entries,[]);
+assert.equal((await history()).balance,0);
+console.log("Credit history and account isolation passed");
