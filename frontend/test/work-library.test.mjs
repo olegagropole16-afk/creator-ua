@@ -125,3 +125,11 @@ test('guest works can be opened after reload even before account verification co
   assert.equal(second.nodes.workLibraryTitle.textContent,'Мої роботи · 1/30');
   assert.equal(second.nodes.workLibraryList.children[0].children[2].textContent,'saved demo');
 });
+
+
+test('library initializes inline before any external deferred scripts',()=>{
+  const tag='<script>\n'+source.trimEnd()+'\n</script>';
+  assert.ok(html.includes(tag));
+  assert.ok(html.indexOf(tag)<html.indexOf('<script defer'));
+  assert.doesNotMatch(html,/<script[^>]+src="\/work-library\.js/);
+});
