@@ -200,3 +200,16 @@ test('local backup exports only the selected library, requires confirmation, and
   lib.setScope(null);nodes.exportWorks.onclick();assert.equal(downloads.length,2);assert.equal(nodes.exportWorks.hidden,true);
   lib.setScope('owner');block(true);nodes.exportWorks.onclick();assert.equal(downloads.length,2);assert.match(nodes.workLibraryStatus.textContent,/Не вдалося/);
 });
+
+test('music style receives the current text result and is cleared on account change',()=>{
+  const {lib,context,result:show}=open();
+  const events=[];context.window.creatorGenre={setResult:r=>events.push(r?{text:r.text,mode:r.mode}:null)};
+  lib.setScope('owner');
+  show('Original lyric','Rap song','ai','text');
+  assert.deepEqual(events.at(-1),{text:'Original lyric',mode:'text'});
+  lib.setScope('another');
+  assert.equal(events.at(-1),null);
+  show('Demo lyric','Ballad','demo','music');
+  assert.equal(events.at(-1).mode,'music');
+  lib.setResult(null);assert.equal(events.at(-1),null);
+});

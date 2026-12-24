@@ -108,6 +108,16 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 #musicPrep textarea{min-height:110px;resize:vertical}
 #musicPrep .musicFields{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 @media(max-width:480px){#musicPrep .musicFields{grid-template-columns:1fr}}
+#genreTools{margin-top:12px}
+#genreTools[hidden],#genreTools [hidden]{display:none}
+#genreTools button{border:1px solid var(--line);border-radius:10px;padding:11px 14px;background:var(--panel2);color:var(--text);font:inherit;cursor:pointer}
+#genrePanel{padding:14px;border-radius:15px;background:var(--panel2);border:1px solid var(--line)}
+#genrePanel label{display:grid;gap:5px;font-size:13px;color:var(--muted)}
+#genrePanel select,#genrePanel textarea{width:100%;min-width:0;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);padding:10px;font:inherit;font-size:16px}
+#genrePanel textarea{margin:10px 0;min-height:96px;resize:vertical}
+#genrePanel p{margin:8px 0;color:var(--muted);font-size:13px}
+#genrePanel #genreCopy{width:100%;background:#263c60}
+#genreStatus{font-size:13px;color:var(--blue);margin-top:6px}
 </style>
 </head>
 <body>
@@ -198,7 +208,16 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 <details><summary id="aiSummary"></summary><div id="aiList"></div><button type="button" id="aiForget"></button></details>
 </div>
 <div class="output" id="output" role="status" aria-live="polite">Тут з'явиться результат демо-генерації. Реальні AI-моделі підключимо на наступному етапі.</div>
-<div class="outputtools"><button type="button" id="copyoutput">Копіювати результат</button><button type="button" id="saveWork" disabled>Зберегти в мої роботи</button><button type="button" id="downloadoutput">Зберегти .txt</button><button type="button" hidden id="shareResult">Поділитися</button><button type="button" id="clearoutput">Очистити</button></div><div class="statusline" id="statusline" aria-live="polite"></div><details id="workLibrary"><summary id="workLibraryTitle">Мої роботи</summary><small id="workLibraryHint"></small><div id="workLibraryStatus" role="status" aria-live="polite"></div><div class="outputtools"><button id="workLibrarySwitch" type="button" hidden></button><button id="exportWorks" type="button" hidden disabled>Завантажити всі (.txt)</button></div><div id="workLibraryList"></div></details><details id="cloudWorks" hidden><summary id="cloudTitle">Хмарні роботи</summary><small id="cloudHint"></small><div class="outputtools"><button id="saveCloudWork" type="button" disabled>Зберегти у хмарі</button><button id="cloudRefresh" type="button">Оновити список</button></div><div id="cloudStatus" role="status" aria-live="polite"></div><div id="cloudList"></div></details><div class="notice">Демо-версія інтерфейсу: результат створюється локальним шаблоном, зовнішні AI-моделі та облік кредитів ще не підключені.</div>
+<div class="outputtools"><button type="button" id="copyoutput">Копіювати результат</button><button type="button" id="saveWork" disabled>Зберегти в мої роботи</button><button type="button" id="downloadoutput">Зберегти .txt</button><button type="button" hidden id="shareResult">Поділитися</button><button type="button" id="clearoutput">Очистити</button></div><section id="genreTools" hidden aria-label="Музичний стиль">
+<button id="genreOpen" type="button">🎵 Підібрати музичний стиль</button>
+<div id="genrePanel" hidden>
+<label><span id="genreLabel">Рекомендований жанр</span><select id="genreChoice"><option value="rap">Реп / Hip-hop</option><option value="pop">Поп</option><option value="ballad">Балада</option><option value="rock">Рок</option><option value="house">House / Dance</option><option value="techno">Techno</option><option value="folk">Folk</option><option value="rnb">R&amp;B</option></select></label>
+<p id="genreHint">Підказка за ключовими словами; жанр можна змінити. Аудіо не створюється.</p>
+<label><span id="genrePromptLabel">Опис звучання для генератора</span><textarea id="genrePrompt" readonly rows="4"></textarea></label>
+<button id="genreCopy" type="button">Копіювати стиль</button>
+<div id="genreStatus" role="status" aria-live="polite"></div>
+</div>
+</section><div class="statusline" id="statusline" aria-live="polite"></div><details id="workLibrary"><summary id="workLibraryTitle">Мої роботи</summary><small id="workLibraryHint"></small><div id="workLibraryStatus" role="status" aria-live="polite"></div><div class="outputtools"><button id="workLibrarySwitch" type="button" hidden></button><button id="exportWorks" type="button" hidden disabled>Завантажити всі (.txt)</button></div><div id="workLibraryList"></div></details><details id="cloudWorks" hidden><summary id="cloudTitle">Хмарні роботи</summary><small id="cloudHint"></small><div class="outputtools"><button id="saveCloudWork" type="button" disabled>Зберегти у хмарі</button><button id="cloudRefresh" type="button">Оновити список</button></div><div id="cloudStatus" role="status" aria-live="polite"></div><div id="cloudList"></div></details><div class="notice">Демо-версія інтерфейсу: результат створюється локальним шаблоном, зовнішні AI-моделі та облік кредитів ще не підключені.</div>
 </div></div></section>
 <section class="wrap section" id="plans">
 <div class="secthead"><div><h2>Магазин кредитів</h2><p>Разові пакети без підписки. Ціни в доларах США попередні. Оплата вимкнена.</p></div></div>
@@ -586,11 +605,12 @@ window.addEventListener("hashchange",openInstallHelp);openInstallHelp();
   }
   function setResult(value){
     result=validResult(value)?{text:value.text,prompt:value.prompt,mode:value.mode,kind:value.kind}:null;
+    window.creatorGenre?.setResult(result);
     if(result?.kind==="ai"&&accountScope&&scope!==accountScope){scope=accountScope;fallbackChosen=false;status("");render();}
     updateSave();
   }
   function clearOutput(){
-    result=null;hasResult=false;$("prompt").value="";$("output").textContent=localeText[currentLang()].output;$("statusline").textContent="";
+    result=null;window.creatorGenre?.setResult(null);hasResult=false;$("prompt").value="";$("output").textContent=localeText[currentLang()].output;$("statusline").textContent="";
   }
   function setScope(next){
     if(next!==null&&(typeof next!=="string"||!/^[A-Za-z0-9_-]{1,80}$/.test(next)))next=null;
@@ -778,6 +798,7 @@ window.addEventListener("hashchange",openInstallHelp);openInstallHelp();
 <script src="/brand-profile.js?v=1"></script>
 <script src="/content-templates.js?v=1"></script>
 <script src="/music-prep.js?v=1"></script>
+<script src="/music-style.js?v=1"></script>
 <script defer src="/studio.js?v=12"></script>
 </body></html>
 

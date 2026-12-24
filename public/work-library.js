@@ -77,11 +77,12 @@
   }
   function setResult(value){
     result=validResult(value)?{text:value.text,prompt:value.prompt,mode:value.mode,kind:value.kind}:null;
+    window.creatorGenre?.setResult(result);
     if(result?.kind==="ai"&&accountScope&&scope!==accountScope){scope=accountScope;fallbackChosen=false;status("");render();}
     updateSave();
   }
   function clearOutput(){
-    result=null;hasResult=false;$("prompt").value="";$("output").textContent=localeText[currentLang()].output;$("statusline").textContent="";
+    result=null;window.creatorGenre?.setResult(null);hasResult=false;$("prompt").value="";$("output").textContent=localeText[currentLang()].output;$("statusline").textContent="";
   }
   function setScope(next){
     if(next!==null&&(typeof next!=="string"||!/^[A-Za-z0-9_-]{1,80}$/.test(next)))next=null;
