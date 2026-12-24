@@ -85,3 +85,26 @@ test("install manifest is present and support points to a public issue tracker",
  assert.equal(manifest.icons.length, 2);
  assert.match(html, /github.com\/olegagropole16-afk\/creator-ua\/issues/);
 });
+
+
+test("install help is localized, clearly web-only, and opens from the footer or a direct link",()=>{
+ const html=readFileSync(new URL("../../public/index.html",import.meta.url),"utf8");
+ const start=html.indexOf("const extra={"),end=html.indexOf("function renderExtra(lang)", start);
+ const copy=vm.runInNewContext(html.slice(start,end)+"\nextra;");
+ const labels=new Set();
+ for(const lang of ["uk","en","pl","es","de","fr"]){
+   const c=copy[lang];assert.equal(c.questions.length,4);assert.equal(c.answers.length,4);
+   assert.ok(c.install);labels.add(c.install);
+   for(const word of ["Safari","Chrome","iPhone","Android","App Store","Google Play"])assert.ok(c.answers[2].includes(word),`${lang}: missing ${word}`);
+   assert.match(c.answers[2],/internet|інтернет/i);
+ }
+ assert.equal(labels.size,6);
+ const help={open:false},handlers={};
+ const script=html.slice(html.indexOf("function openInstallHelp()"),html.indexOf("openInstallHelp();",html.indexOf("window.addEventListener(\"hashchange\",openInstallHelp)"))+"openInstallHelp();".length);
+ const link={addEventListener(name,fn){handlers[name]=fn;}};
+ const location={hash:""};
+ vm.runInNewContext(script,{location,document:{getElementById(id){return id==="installHelp"?help:link}},window:{addEventListener(name,fn){handlers[name]=fn}}});
+ assert.equal(help.open,false);handlers.click();assert.equal(help.open,true);help.open=false;location.hash="#installHelp";handlers.hashchange();assert.equal(help.open,true);
+ assert.match(html,/<a href="#installHelp" id="installLink">/);
+ assert.match(html,/<details id="installHelp">/);
+});
