@@ -79,6 +79,14 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 @media(max-width:1040px){#plans .plans{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:710px){#plans .plans{grid-template-columns:1fr;gap:10px}#plans .plan{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 10px}#plans .price{grid-area:1/2/3/3;font-size:25px;margin:0;text-align:right}#plans .unit{margin:0}#plans .btn{padding:12px}#plans .plan .btn{grid-column:2;min-width:100px}}
 
+#contentTemplates{margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:15px;background:var(--panel2)}
+#contentTemplates summary{cursor:pointer;font-weight:650}
+#contentTemplates label{display:grid;gap:4px;margin:10px 0;color:var(--muted);font-size:13px}
+#contentTemplates select{width:100%;min-width:0;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);padding:10px;font-size:16px}
+.templateActions{display:flex;gap:8px;flex-wrap:wrap}
+.templateActions button{border:1px solid var(--line);border-radius:9px;padding:9px 12px;background:var(--panel);color:var(--text);font:inherit;cursor:pointer;flex:1 1 auto}
+#templateStatus{font-size:13px;color:var(--blue);margin-top:6px}
+#contentTemplates p{font-size:13px;color:var(--muted);margin:8px 0}
 #brandProfile{margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:15px;background:var(--panel2)}
 #brandProfile summary{cursor:pointer;font-weight:650}
 #brandProfile p{font-size:13px;color:var(--muted);margin:8px 0}
@@ -125,6 +133,13 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 <div class="studio"><aside class="side"><strong>✦ WORKSPACE</strong>
 <button class="active" data-mode="text">✍️ Тексти</button><button data-mode="social">📱 Соцмережі</button><button data-mode="idea">💡 Ідеї</button><button data-mode="image">🎨 Фото</button><button data-mode="video">🎬 Відео</button><button data-mode="music">🎵 Музика</button></aside>
 <div class="work"><h3 id="tooltitle">AI Генератор текстів</h3><p id="tooldesc">Опиши, що хочеш створити, — отримай стартовий варіант.</p>
+<details id="contentTemplates" hidden>
+<summary id="templateTitle">Готові шаблони</summary>
+<label><span id="templateLabel">Твоя сфера</span><select id="templateCategory"><option value="general">Будь-який бізнес</option><option value="beauty">Салон краси та перукар</option><option value="food">Кафе та ресторани</option><option value="shop">Магазин</option><option value="services">Місцеві послуги</option><option value="creator">Блогер</option><option value="artist">Музикант та артист</option></select></label>
+<div class="templateActions"><button type="button" id="templatePost">Дописи</button><button type="button" id="templateReels">Reels</button><button type="button" id="templateAd">Реклама</button></div>
+<p id="templateHint">Додає готове завдання без запуску AI. Можна доповнити контекстом бренду.</p>
+<div id="templateStatus" role="status" aria-live="polite"></div>
+</details>
 <details id="brandProfile" hidden>
 <summary id="brandTitle">Мій бренд</summary>
 <p id="brandNotice">Додай відкриту інформацію про бізнес або блог. Профіль зберігається лише в цьому браузері; не вводь секретні дані.</p>
@@ -699,6 +714,7 @@ applyLocale(savedLang);
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 <script defer src="/capture.js?v=7"></script>
 <script src="/brand-profile.js?v=1"></script>
+<script src="/content-templates.js?v=1"></script>
 <script defer src="/studio.js?v=12"></script>
 </body></html>
 
