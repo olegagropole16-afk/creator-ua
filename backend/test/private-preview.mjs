@@ -252,3 +252,58 @@ assert.deepEqual((await (await call()).json()).imagePilot,{generate:"succeeded",
 assert.equal((await history()).balance,0);
 globalThis.fetch=authFetch;
 console.log("Private image generation and edit verified with simulated OpenAI");
+
+// Cloud works private pilot. No provider request or credit operation.
+const beforeWorksCalls=calls;
+const callWorks=(input,opts={})=>api.fetch(new Request("https://example.org/api/v1/works"+(opts.id?"?id="+opts.id:""),{
+  headers:{...(opts.auth===false?{}:{Authorization:"Bearer test"}),...(input?{"Content-Type":"application/json"}:{})},
+  ...(input?{method:"POST",body:JSON.stringify(input)}:{})}),env);
+const sample={action:"save",mode:"text",kind:"demo",prompt:"Привіт",text:"<b>Чернетка</b>"};
+subject="owner";
+env.TEXT_PREVIEW_ID_HASH=Buffer.from(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(profile.user.id))).toString("hex");
+assert.equal((await callWorks(sample)).status,403);
+env.WORKS_CLOUD_TEST="on";
+assert.equal((await callWorks(null,{auth:false})).status,401);
+assert.equal((await callWorks()).status,503);
+db.exec(readFileSync(new URL("../migrations/0003_saved_works.sql",import.meta.url),"utf8"));
+assert.equal((await callWorks()).status,200);
+assert.deepEqual((await (await callWorks()).json()).works,[]);
+assert.equal((await callWorks({...sample,text:"  "})).status,400);
+assert.equal((await callWorks({...sample,text:"x".repeat(30001)})).status,400);
+assert.equal((await callWorks({...sample,text:"x".repeat(250000)})).status,400);
+assert.equal((await callWorks({...sample,mode:"other"})).status,400);
+const concurrently=await Promise.all([callWorks(sample),callWorks(sample)]);
+assert.deepEqual(concurrently.map(r=>r.status).sort(),[200,201]);
+const saved=await concurrently.find(r=>r.status===201).json();
+assert.match(saved.id,/^[a-f0-9]{64}$/);
+assert.equal((await (await callWorks(null,{id:saved.id})).json()).work.text,sample.text);
+assert.equal((await (await callWorks()).json()).works.length,1);
+const ownerHash=env.TEXT_PREVIEW_ID_HASH;
+subject="other";
+assert.equal((await callWorks(null,{id:saved.id})).status,403);
+const other=(await (await call()).json()).user.id;
+// Simulate a separately enabled test owner to verify query-level isolation.
+env.TEXT_PREVIEW_ID_HASH=Buffer.from(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(other))).toString("hex");
+assert.deepEqual((await (await callWorks()).json()).works,[]);
+assert.equal((await callWorks(null,{id:saved.id})).status,404);
+assert.equal((await callWorks({action:"delete",id:saved.id})).status,200);
+const otherSave=await callWorks({...sample,user_id:profile.user.id});
+assert.equal(otherSave.status,201);
+assert.equal((await otherSave.json()).id,saved.id);
+subject="owner";
+env.TEXT_PREVIEW_ID_HASH=ownerHash;
+assert.equal((await (await callWorks(null,{id:saved.id})).json()).work.text,sample.text);
+for(let i=0;i<28;i++)assert.equal((await callWorks({...sample,text:"Число "+i})).status,201);
+const last=await Promise.all([callWorks({...sample,text:"A"}),callWorks({...sample,text:"B"})]);
+assert.deepEqual(last.map(r=>r.status).sort(),[201,409]);
+assert.equal((await (await callWorks()).json()).works.length,30);
+assert.equal((await callWorks(sample)).status,200);
+assert.equal((await callWorks({action:"delete",id:saved.id})).status,200);
+assert.equal((await callWorks(null,{id:saved.id})).status,404);
+assert.equal((await (await callWorks()).json()).works.length,29);
+assert.equal((await callWorks(sample)).status,201);
+env.WORKS_CLOUD_TEST="off";
+assert.equal((await callWorks()).status,403);
+assert.equal((await history()).balance,248);
+assert.equal(calls,beforeWorksCalls);
+console.log("Private cloud works: auth, explicit save, deduplication, per-account isolation, atomic quota and deletion verified.");

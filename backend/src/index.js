@@ -1,3 +1,4 @@
+import {ownerWorksAllowed,savedWorks} from "./saved-works.js";
 import {generateText, textInput, PreviewFailure} from "./text-provider.js";
 
 import {imageInput,createImage,imageModel,ImageFailure} from "./image-provider.js";
@@ -223,6 +224,15 @@ async function handle(request, env) {
   }
 
   const url = new URL(request.url);
+  if(url.pathname==="/api/v1/works"){
+    if(env.WORKS_CLOUD_TEST!=="on")return json({error:"disabled"},403,origin);
+    const auth=await requireUser(request,env);
+    if(auth.error)return json({error:"auth"},auth.status,origin);
+    if(!await ownerWorksAllowed(env,auth.user.id))return json({error:"disabled"},403,origin);
+    // Missing migration or database failure must never be reported as an empty library.
+    try{return await savedWorks(request,env.DB,auth.user.id,(status,data)=>json(data,status,origin));}
+    catch{return json({error:"storage_unavailable"},503,origin);}
+  }
   if(request.method==="POST"&&url.pathname==="/api/v1/owner-image-test")return imagePilot(request,env,origin);
   if(request.method==="POST"&&url.pathname==="/api/v1/owner-credit-test")return creditedPilot(request,env,origin);
   if (request.method === "POST" && url.pathname === "/api/v1/text-preview") return preview(request,env,origin);
@@ -347,4 +357,3 @@ export default {
     }
   }
 };
-
