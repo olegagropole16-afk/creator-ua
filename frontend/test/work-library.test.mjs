@@ -213,3 +213,9 @@ test('music style receives the current text result and is cleared on account cha
   assert.equal(events.at(-1).mode,'music');
   lib.setResult(null);assert.equal(events.at(-1),null);
 });
+
+test('account change clears any transferred lyrics with the visible result',()=>{
+ const {context,lib,result}=open();let cleared=0;context.window.creatorMusic={clear:()=>cleared++};
+ lib.setScope('first');result('previous result','song','ai','text');
+ lib.setScope('second');assert.equal(cleared,1);
+});

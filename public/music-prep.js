@@ -8,7 +8,17 @@
     de:["Künftiger Track · Mureka V9.6","Erstelle kostenlos einen Entwurf. Audio ist deaktiviert; Preis und ukrainische Gesangsqualität sind ungeprüft.","Tracktyp","Lied mit Gesang","Instrumental","Dauer","Automatisch","Min.","Gesang","Weiblich","Männlich","Eigener Liedtext (für den Entwurf optional)","Füge eigenen oder rechtmäßig nutzbaren Liedtext ein.","Beschreibe Genre und Stimmung oben (bis 1024 Zeichen).","Briefing vorbereiten","Briefing fertig. Kein Audio erstellt.","Aufgabe: 1–1024 Zeichen; Liedtext: bis 5000.","Vor der künftigen Generierung Liedtext hinzufügen.","Klangbeschreibung","Anzahl der Tracks","Liedtext","Musik — Vorbereitung","Wähle Einstellungen für einen künftigen Track; nur Textentwurf."],
     fr:["Futur morceau · Mureka V9.6","Prépare un brief gratuitement. Audio désactivé ; prix et qualité du chant ukrainien non vérifiés.","Type de morceau","Chanson avec voix","Instrumental","Durée","Automatique","min","Voix","Féminine","Masculine","Tes paroles (facultatives pour un brouillon)","Colle tes propres paroles ou des paroles dont tu détiens les droits.","Décris le genre et l’ambiance ci-dessus (1024 caractères max.).","Préparer le brief","Brief prêt. Aucun audio créé.","Tâche : 1–1024 caractères ; paroles : 5000 max.","Ajoute les paroles avant une future génération.","Description sonore","Nombre de morceaux","Paroles","Musique — préparation","Choisis les réglages du futur morceau ; brouillon textuel uniquement."]
   };
+  const moveCopy={
+    uk:["Замінити поточне завдання або слова? Незбережений текст буде замінено.","Слова й стиль перенесено. Переглянь та відредагуй за потреби.","Стиль перенесено. Перевір або додай слова, якщо створюєш пісню.","Стиль інструменталу перенесено. Аудіо не створено."],
+    en:["Replace the current task or lyrics? Unsaved text will be replaced.","Lyrics and style transferred. Review and edit as needed.","Style transferred. Check or add lyrics if making a song.","Instrumental style transferred. No audio created."],
+    pl:["Zastąpić bieżące zadanie lub słowa? Niezapisany tekst zostanie zastąpiony.","Słowa i styl przeniesione. Sprawdź i edytuj w razie potrzeby.","Styl przeniesiony. Sprawdź lub dodaj słowa piosenki.","Styl instrumentalny przeniesiony. Nie utworzono audio."],
+    es:["¿Reemplazar la tarea o letra actual? El texto no guardado se sustituirá.","Letra y estilo transferidos. Revisa y edita si hace falta.","Estilo transferido. Revisa o añade la letra si haces una canción.","Estilo instrumental transferido. No se ha creado audio."],
+    de:["Aktuelle Aufgabe oder Liedtext ersetzen? Ungespeicherter Text wird ersetzt.","Text und Stil übernommen. Bei Bedarf prüfen und bearbeiten.","Stil übernommen. Liedtext prüfen oder hinzufügen.","Instrumentalstil übernommen. Kein Audio erstellt."],
+    fr:["Remplacer la tâche ou les paroles actuelles ? Le texte non enregistré sera remplacé.","Paroles et style transférés. Vérifie et modifie au besoin.","Style transféré. Vérifie ou ajoute les paroles pour une chanson.","Style instrumental transféré. Aucun audio créé."]
+  };
   const c=()=>copy[currentLang()]||copy.en;
+  const mc=()=>moveCopy[currentLang()]||moveCopy.en;
+  let transferred=null;
   const type=$("musicType"),duration=$("musicDuration"),voice=$("musicVoice"),lyrics=$("musicLyrics");
   const textIds={musicTitle:0,musicNotice:1,musicTypeLabel:2,musicDurationLabel:5,musicVoiceLabel:8,musicLyricsLabel:11,musicHint:13};
   function render(){
@@ -19,6 +29,8 @@
     Array.from(duration.options).forEach((x,i)=>x.textContent=i?(i+1)+" "+w[7]:w[6]);
     [6,9,10].forEach((x,i)=>voice.options[i].textContent=w[x]);
     lyrics.placeholder=w[12];
+    $("musicTransferStatus").hidden=transferred===null;
+    $("musicTransferStatus").textContent=transferred===null?"":mc()[transferred];
     $("generate").textContent=isMusic?w[14]:( {uk:"Демо без AI",en:"Demo without AI",pl:"Demo bez AI",de:"Demo ohne KI",fr:"Démo sans IA",es:"Demo sin IA"}[currentLang()]||"Demo without AI");
     if(isMusic){$("tooltitle").textContent=w[21];$("tooldesc").textContent=w[22];$("prompt").placeholder=w[13];}
   }
@@ -29,7 +41,32 @@
     if(song){parts.push(w[8]+": "+w[voice.value==="female"?9:voice.value==="male"?10:6],w[20]+": "+(words||w[17]));}
     parts.push(w[15]);return {ok:true,text:parts.join("\n\n"),message:song&&!words?w[17]:w[15]};
   }
-  type.addEventListener("change",render);
-  window.creatorMusic={render,prepare,clear:()=>{lyrics.value="";}};
+  function fromStyle(value){
+    // Explicit local transfer only. Preserve draft edits unless the user agrees to replace them.
+    if(!value||typeof value.style!=="string"||!value.style.trim()||value.style.length>1024||typeof value.instrumental!=="boolean"||typeof value.sourcePrompt!=="string"||!(value.lyrics===null||(typeof value.lyrics==="string"&&value.lyrics.trim()&&value.lyrics.length<=5000))||(value.instrumental&&value.lyrics!==null))return false;
+    const task=$("prompt"),old=task.value.trim(),oldLyrics=lyrics.value.trim();
+    const replacingTask=old&&old!==value.style.trim()&&old!==value.sourcePrompt.trim();
+    const replacingLyrics=value.lyrics!==null&&oldLyrics&&oldLyrics!==value.lyrics.trim();
+    if((replacingTask||replacingLyrics)&&!window.confirm(mc()[0]))return false;
+    document.querySelector('[data-mode="music"]')?.click();
+    if(mode!=="music")return false;
+    task.value=value.style.trim();
+    if(value.instrumental){type.value="instrumental";transferred=3;}
+    else{
+      type.value="song";
+      if(value.lyrics!==null)lyrics.value=value.lyrics;
+      transferred=value.lyrics===null?2:1;
+    }
+    render();
+    $("musicPrep").scrollIntoView?.({block:"nearest"});
+    return true;
+  }
+  function clear(){
+    lyrics.value="";transferred=null;
+    $("musicTransferStatus").hidden=true;$("musicTransferStatus").textContent="";
+  }
+  type.addEventListener("change",()=>{transferred=null;render();});
+  for(const item of [lyrics,$("prompt"),duration,voice])item.addEventListener("input",()=>{if(transferred!==null){transferred=null;render();}});
+  window.creatorMusic={render,prepare,fromStyle,clear};
   render();
 })();

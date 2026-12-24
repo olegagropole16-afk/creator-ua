@@ -116,7 +116,10 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 #genrePanel select,#genrePanel textarea{width:100%;min-width:0;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);padding:10px;font:inherit;font-size:16px}
 #genrePanel textarea{margin:10px 0;min-height:96px;resize:vertical}
 #genrePanel p{margin:8px 0;color:var(--muted);font-size:13px}
-#genrePanel #genreCopy{width:100%;background:#263c60}
+#genrePanel #genreCopy{background:#263c60}
+#genrePanel .genreActions{display:flex;gap:8px;flex-wrap:wrap}
+#genrePanel .genreActions button{flex:1 1 auto}
+#musicTransferStatus{color:var(--blue)}
 #genreStatus{font-size:13px;color:var(--blue);margin-top:6px}
 </style>
 </head>
@@ -197,6 +200,7 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 </div>
 <label id="musicLyricsRow"><span id="musicLyricsLabel">Власні слова пісні (необов'язково для чернетки)</span><textarea id="musicLyrics" maxlength="5000" placeholder="Встав власний текст або текст, на який маєш права."></textarea></label>
 <p id="musicHint">У полі завдання вище опиши жанр і настрій (до 1024 символів).</p>
+<p id="musicTransferStatus" hidden role="status" aria-live="polite"></p>
 </section>
 <div class="workrow"><select id="tone" aria-label="Стиль"><option>Креативний стиль</option><option>Професійний стиль</option><option>Дружній стиль</option><option>Енергійний стиль</option></select><button class="btn" id="generate">Створити ✦</button></div>
 <div id="privateTools" hidden>
@@ -214,7 +218,7 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 <label><span id="genreLabel">Рекомендований жанр</span><select id="genreChoice"><option value="rap">Реп / Hip-hop</option><option value="pop">Поп</option><option value="ballad">Балада</option><option value="rock">Рок</option><option value="house">House / Dance</option><option value="techno">Techno</option><option value="folk">Folk</option><option value="rnb">R&amp;B</option></select></label>
 <p id="genreHint">Підказка за ключовими словами; жанр можна змінити. Аудіо не створюється.</p>
 <label><span id="genrePromptLabel">Опис звучання для генератора</span><textarea id="genrePrompt" readonly rows="4"></textarea></label>
-<button id="genreCopy" type="button">Копіювати стиль</button>
+<div class="genreActions"><button id="genreCopy" type="button">Копіювати стиль</button><button id="genreTransfer" type="button">До музичної студії</button></div>
 <div id="genreStatus" role="status" aria-live="polite"></div>
 </div>
 </section><div class="statusline" id="statusline" aria-live="polite"></div><details id="workLibrary"><summary id="workLibraryTitle">Мої роботи</summary><small id="workLibraryHint"></small><div id="workLibraryStatus" role="status" aria-live="polite"></div><div class="outputtools"><button id="workLibrarySwitch" type="button" hidden></button><button id="exportWorks" type="button" hidden disabled>Завантажити всі (.txt)</button></div><div id="workLibraryList"></div></details><details id="cloudWorks" hidden><summary id="cloudTitle">Хмарні роботи</summary><small id="cloudHint"></small><div class="outputtools"><button id="saveCloudWork" type="button" disabled>Зберегти у хмарі</button><button id="cloudRefresh" type="button">Оновити список</button></div><div id="cloudStatus" role="status" aria-live="polite"></div><div id="cloudList"></div></details><div class="notice">Демо-версія інтерфейсу: результат створюється локальним шаблоном, зовнішні AI-моделі та облік кредитів ще не підключені.</div>
@@ -610,7 +614,7 @@ window.addEventListener("hashchange",openInstallHelp);openInstallHelp();
     updateSave();
   }
   function clearOutput(){
-    result=null;window.creatorGenre?.setResult(null);hasResult=false;$("prompt").value="";$("output").textContent=localeText[currentLang()].output;$("statusline").textContent="";
+    result=null;window.creatorGenre?.setResult(null);window.creatorMusic?.clear();hasResult=false;$("prompt").value="";$("output").textContent=localeText[currentLang()].output;$("statusline").textContent="";
   }
   function setScope(next){
     if(next!==null&&(typeof next!=="string"||!/^[A-Za-z0-9_-]{1,80}$/.test(next)))next=null;
@@ -797,8 +801,8 @@ window.addEventListener("hashchange",openInstallHelp);openInstallHelp();
 <script defer src="/capture.js?v=7"></script>
 <script src="/brand-profile.js?v=1"></script>
 <script src="/content-templates.js?v=1"></script>
-<script src="/music-prep.js?v=1"></script>
-<script src="/music-style.js?v=1"></script>
+<script src="/music-prep.js?v=2"></script>
+<script src="/music-style.js?v=2"></script>
 <script defer src="/studio.js?v=12"></script>
 </body></html>
 

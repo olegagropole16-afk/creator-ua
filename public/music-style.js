@@ -44,6 +44,14 @@
   const ukrainianMarker=/(?:^|\n)\s*[\[(*# _-]*(?:куплет|приспів|припев)(?=$|[^\p{L}])/iu;
   const songRequest=/(?:пісн|песн|lyrics|song|liedtext|chanson|paroles|piosenk|canci[oó]n|letra|трек|track)/iu;
   const instrumental=boundary("instrumental|instrumentale|інструментал|инструментал|instrumentalny");
+  const transferCopy={
+    uk:["Перенести слова й стиль","Перенести стиль"],
+    en:["Use lyrics & style","Use style"],
+    pl:["Przenieś słowa i styl","Przenieś styl"],
+    es:["Usar letra y estilo","Usar estilo"],
+    de:["Text und Stil übernehmen","Stil übernehmen"],
+    fr:["Utiliser paroles et style","Utiliser le style"]
+  };
   const readyModes=new Set(["text","music","idea","social"]);
   const words=()=>copy[currentLang()]||copy.en;
   let result=null,suggestion=null,opened=false,instrumentalOnly=false,message=null,version=0;
@@ -65,19 +73,27 @@
   function styleFor(key){
     return styles[key]+(instrumentalOnly?" Instrumental only, no vocals.":" "+vocals[key]+" Vocals in the language of the supplied lyrics; clear pronunciation.");
   }
+  function transferableLyrics(){
+    // Only actual AI text with a lyric signal. Never import a demo template or music-brief metadata as lyrics.
+    if(!result||instrumentalOnly||result.kind!=="ai"||result.text.trim().length>5000)return null;
+    if(!lyricMarker.test(result.text)&&!ukrainianMarker.test(result.text)&&!songRequest.test(result.prompt)&&!boundary(explicit.rap).test(result.prompt))return null;
+    return result.text.trim()||null;
+  }
   function render(){
     const c=words(),available=isCurrent();
     $("genreTools").hidden=!available;
     panel.hidden=!available||!opened;button.hidden=available&&opened;
     button.textContent=c[0];$("genreLabel").textContent=c[1];$("genreHint").textContent=c[2];
     $("genrePromptLabel").textContent=c[3];$("genreCopy").textContent=c[4];
+    $("genreTransfer").hidden=typeof window.creatorMusic?.fromStyle!=="function";
+    $("genreTransfer").textContent=(transferCopy[currentLang()]||transferCopy.en)[transferableLyrics()?0:1];
     Array.from(choice.options).forEach((option,i)=>option.textContent=c[7][i]);
     prompt.value=available&&opened&&Object.hasOwn(styles,choice.value)?styleFor(choice.value):"";
     $("genreStatus").textContent=message===null?"":c[message];
   }
   function setResult(value){
     version++;message=null;opened=false;
-    result= value&&readyModes.has(value.mode)&&typeof value.text==="string"&&value.text.trim()&&value.text.length<=30000&&typeof value.prompt==="string"?{text:value.text,prompt:value.prompt,mode:value.mode}:null;
+    result= value&&readyModes.has(value.mode)&&typeof value.text==="string"&&value.text.trim()&&value.text.length<=30000&&typeof value.prompt==="string"?{text:value.text,prompt:value.prompt,mode:value.mode,kind:value.kind}:null;
     suggestion=result?infer(result):null;
     choice.value=suggestion||"pop";
     instrumentalOnly=!!(result&&(instrumental.test(result.prompt)||(result.mode==="music"&&instrumental.test(result.text.split("\n").slice(0,5).join(" ")))));
@@ -93,6 +109,10 @@
     try{await navigator.clipboard.writeText(styleFor(choice.value));if(own===version&&isCurrent())message=5;}
     catch{if(own===version&&isCurrent()){message=6;prompt.focus();prompt.select();}}
     if(own===version)render();
+  });
+  $("genreTransfer").addEventListener("click",()=>{
+    if(!isCurrent()||!opened||!Object.hasOwn(styles,choice.value))return;
+    window.creatorMusic?.fromStyle({style:styleFor(choice.value),lyrics:transferableLyrics(),instrumental:instrumentalOnly,sourcePrompt:result.prompt});
   });
   $("lang").addEventListener("change",render);
   window.creatorGenre={setResult};

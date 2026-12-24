@@ -10,8 +10,8 @@ function open(language='uk'){
  const clipboard=[], window={};let blocked=false;
  const context={window,$:id=>nodes[id],hasResult:false,currentLang:()=>language,navigator:{clipboard:{async writeText(value){if(blocked)throw Error("unavailable");clipboard.push(value)}}}};
  vm.runInNewContext(source,context);
- function result(text,prompt='',mode='text'){
-  context.hasResult=true;nodes.output.textContent=text;window.creatorGenre.setResult({text,prompt,mode});
+ function result(text,prompt='',mode='text',kind='ai'){
+  context.hasResult=true;nodes.output.textContent=text;window.creatorGenre.setResult({text,prompt,mode,kind});
  }
  return {nodes,context,result,clipboard,block:()=>blocked=true,clear:()=>window.creatorGenre.setResult(null)};
 }
@@ -64,5 +64,27 @@ test('six localizations, no network or persistent storage and hooked to live res
  assert.doesNotMatch(source,/\bfetch\s*\(|XMLHttpRequest|new Audio\s*\(|localStorage|sessionStorage|innerHTML/);
  assert.match(html,/window\.creatorGenre\?\.setResult\(result\)/);
  assert.match(html,/window\.creatorGenre\?\.setResult\(null\)/);
- assert.match(html,/src="\/music-style.js\?v=1"/);
+ assert.match(html,/src="\/music-style.js\?v=2"/);
+});
+
+test('transfer targets real short lyric text only; demo, prose and excessive text use style only',()=>{
+ const {nodes,result,context,clear}=open();
+ const transfers=[];context.window.creatorMusic={fromStyle:v=>transfers.push(v)};
+ const original='[Verse]\nMy supplied lyric';
+ result(original,'rap song');
+ assert.equal(nodes.genreTransfer.hidden,false);
+ assert.equal(nodes.genreTransfer.textContent,'Перенести слова й стиль');
+ nodes.genreTransfer.click();assert.equal(transfers.at(-1).lyrics,original);
+ assert.match(transfers.at(-1).style,/hip-hop/);
+ result('[Verse]\nLocal demo template','rap song','text','demo');
+ nodes.genreTransfer.click();assert.equal(transfers.at(-1).lyrics,null);
+ result('ordinary post','write a cafe post','social');nodes.genreOpen.click();nodes.genreTransfer.click();
+ assert.equal(transfers.at(-1).lyrics,null);
+ result('[Verse]\n'+'x'.repeat(5001),'rap song');nodes.genreTransfer.click();
+ assert.equal(transfers.at(-1).lyrics,null);
+ result('[Verse]\nWords','techno instrumental');nodes.genreTransfer.click();
+ assert.equal(transfers.at(-1).instrumental,true);assert.equal(transfers.at(-1).lyrics,null);
+ const before=transfers.length;
+ nodes.output.textContent='stale';nodes.genreTransfer.click();assert.equal(transfers.length,before);
+ clear();nodes.genreTransfer.click();assert.equal(transfers.length,before);
 });
