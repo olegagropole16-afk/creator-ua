@@ -100,6 +100,14 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 .brandActions button:disabled{opacity:.48;cursor:default}
 #brandStatus{min-height:1em;margin-top:8px;font-size:13px;color:var(--blue)}
 @media(max-width:480px){.brandFields{grid-template-columns:1fr}.brandActions button{flex:1 1 auto}}
+#musicPrep{margin:14px 0;padding:12px 14px;border:1px solid var(--line);border-radius:15px;background:var(--panel2)}
+#musicPrep[hidden],#musicPrep [hidden]{display:none}
+#musicPrep p{font-size:13px;color:var(--muted);margin:8px 0}
+#musicPrep label{display:grid;gap:5px;margin:8px 0;color:var(--muted);font-size:13px;min-width:0}
+#musicPrep select,#musicPrep textarea{width:100%;min-width:0;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);padding:10px;font:inherit;font-size:16px}
+#musicPrep textarea{min-height:110px;resize:vertical}
+#musicPrep .musicFields{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+@media(max-width:480px){#musicPrep .musicFields{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -169,6 +177,17 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 <div><small id="photoInfo"></small><button id="removePhoto" type="button">Прибрати фото</button></div>
 </div>
 </div>
+<section id="musicPrep" hidden aria-labelledby="musicTitle">
+<strong id="musicTitle">Майбутній трек · Mureka V9.6</strong>
+<p id="musicNotice">Підготуй завдання безкоштовно. Аудіогенерація ще вимкнена; ціна та якість українського вокалу не перевірені.</p>
+<div class="musicFields">
+<label><span id="musicTypeLabel">Тип треку</span><select id="musicType"><option value="song">Пісня з вокалом</option><option value="instrumental">Інструментал</option></select></label>
+<label><span id="musicDurationLabel">Тривалість</span><select id="musicDuration"><option value="">Автоматично</option><option value="120">2 хв</option><option value="180">3 хв</option><option value="240">4 хв</option><option value="300">5 хв</option></select></label>
+<label id="musicVoiceRow"><span id="musicVoiceLabel">Вокал</span><select id="musicVoice"><option value="">Автоматично</option><option value="female">Жіночий</option><option value="male">Чоловічий</option></select></label>
+</div>
+<label id="musicLyricsRow"><span id="musicLyricsLabel">Власні слова пісні (необов'язково для чернетки)</span><textarea id="musicLyrics" maxlength="5000" placeholder="Встав власний текст або текст, на який маєш права."></textarea></label>
+<p id="musicHint">У полі завдання вище опиши жанр і настрій (до 1024 символів).</p>
+</section>
 <div class="workrow"><select id="tone" aria-label="Стиль"><option>Креативний стиль</option><option>Професійний стиль</option><option>Дружній стиль</option><option>Енергійний стиль</option></select><button class="btn" id="generate">Створити ✦</button></div>
 <div id="privateTools" hidden>
 <strong id="aiLabel"></strong>
@@ -428,7 +447,8 @@ function applyLocale(lang){
  const modesNow=modeLocale[lang]||modeLocale.uk;
  const currentModeIndex=["text","social","idea","video","music","image"].indexOf(mode);
  if(modesNow[currentModeIndex]){set("#tooltitle",modesNow[currentModeIndex][0]);set("#tooldesc",modesNow[currentModeIndex][1]);}
- document.querySelectorAll("[data-mode]").forEach((b,i)=>{b.onclick=()=>{mode=b.dataset.mode;document.querySelectorAll("[data-mode]").forEach(x=>x.classList.toggle("active",x===b));const ix=["text","social","idea","video","music","image"].indexOf(mode);const pair=modesNow[ix];document.getElementById("tooltitle").textContent=pair[0];document.getElementById("tooldesc").textContent=pair[1];document.getElementById("prompt").placeholder=t.placeholder;if(!hasResult)document.getElementById("output").textContent=t.output;document.querySelectorAll("[data-mode]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));}});
+ document.querySelectorAll("[data-mode]").forEach((b,i)=>{b.onclick=()=>{mode=b.dataset.mode;document.querySelectorAll("[data-mode]").forEach(x=>x.classList.toggle("active",x===b));const ix=["text","social","idea","video","music","image"].indexOf(mode);const pair=modesNow[ix];document.getElementById("tooltitle").textContent=pair[0];document.getElementById("tooldesc").textContent=pair[1];document.getElementById("prompt").placeholder=t.placeholder;if(!hasResult)document.getElementById("output").textContent=t.output;document.querySelectorAll("[data-mode]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));window.creatorMusic?.render();}});
+ window.creatorMusic?.render();
  document.getElementById("lang").value=lang;
  document.querySelectorAll("[data-mode]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.mode===mode)));
 }
@@ -457,6 +477,13 @@ const currentLang=()=>document.documentElement.lang;
 $("generate").addEventListener("click",()=>{
  const lang=currentLang(), x=extra[lang], p=$("prompt").value.trim();
  if(!p){$("statusline").textContent=x.empty;return;}
+ if(mode==="music"&&window.creatorMusic){
+   const brief=window.creatorMusic.prepare(p);
+   if(!brief.ok){$("statusline").textContent=brief.message;return;}
+   $("output").textContent=brief.text;hasResult=true;$("statusline").textContent=brief.message;
+   window.creatorLibrary?.setResult({text:brief.text,prompt:p,mode,kind:"demo"});
+   return;
+ }
  const tone=$("tone").value;
  const index=["text","social","idea","image","video","music"].indexOf(mode);
  const draft=lang==="uk"?makeDraft(mode,p,tone):x.guides[index]+"\n\n"+x.task+": "+p+"\n"+x.style+": "+tone;
@@ -467,7 +494,7 @@ $("generate").addEventListener("click",()=>{
 document.querySelectorAll("[data-example]").forEach((b,i)=>b.addEventListener("click",()=>{$("prompt").value=extra[currentLang()].examples[i];$("prompt").focus();}));
 $("copyoutput").addEventListener("click",async()=>{if(!hasResult)return;const x=extra[currentLang()];try{await navigator.clipboard.writeText($("output").textContent);$("statusline").textContent=x.copied;}catch{$("statusline").textContent=x.copyError;}});
 $("downloadoutput").addEventListener("click",()=>{if(!hasResult)return;const blob=new Blob([$("output").textContent],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="creator-ua-result.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$("statusline").textContent=extra[currentLang()].downloaded;});
-$("clearoutput").addEventListener("click",()=>{window.creatorLibrary?.setResult(null);hasResult=false;$("prompt").value="";$("output").textContent=localeText[currentLang()].output;$("statusline").textContent=extra[currentLang()].cleared;});
+$("clearoutput").addEventListener("click",()=>{window.creatorLibrary?.setResult(null);hasResult=false;$("prompt").value="";window.creatorMusic?.clear();$("output").textContent=localeText[currentLang()].output;$("statusline").textContent=extra[currentLang()].cleared;});
 
 const langSelect=document.getElementById("lang");
 let savedLang=(navigator.language||"uk").split("-")[0];try{savedLang=localStorage.getItem("creator-ua-language")||savedLang;}catch(e){}
@@ -750,6 +777,7 @@ window.addEventListener("hashchange",openInstallHelp);openInstallHelp();
 <script defer src="/capture.js?v=7"></script>
 <script src="/brand-profile.js?v=1"></script>
 <script src="/content-templates.js?v=1"></script>
+<script src="/music-prep.js?v=1"></script>
 <script defer src="/studio.js?v=12"></script>
 </body></html>
 
