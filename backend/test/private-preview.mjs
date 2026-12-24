@@ -137,19 +137,19 @@ subject="owner";
 assert.equal((await historyRequest(false)).status,401);
 assert.deepEqual(await history(),{userId:profile.user.id,balance:0,entries:[]});
 const uid=profile.user.id;
-await simulateInvoice(env.DB,{userId:uid,plan:"pro",invoiceId:"one"},
+await simulateInvoice(env.DB,{userId:uid,plan:"creator",invoiceId:"one"},
   {id:"one",invoiceId:"one",currency:"USD",amountMinor:999,status:"paid"});
 const failedHold=await reserveText(env.DB,uid,"mock-failure",2);
-assert.equal((await history()).balance,298);
+assert.equal((await history()).balance,248);
 assert.equal((await history()).entries[0].display_type,"reservation");
 await settleText(env.DB,uid,failedHold.jobId,"failed");
-assert.equal((await history()).balance,300);
+assert.equal((await history()).balance,250);
 const goodHold=await reserveText(env.DB,uid,"mock-success",2);
 await settleText(env.DB,uid,goodHold.jobId,"succeeded");
 const resultHistory=await history();
-assert.equal(resultHistory.balance,298);
+assert.equal(resultHistory.balance,248);
 assert.deepEqual(resultHistory.entries.map(e=>[e.display_type,e.amount]),
-  [["capture",-2],["refund",2],["reservation",-2],["purchase",300]]);
+  [["capture",-2],["refund",2],["reservation",-2],["purchase",250]]);
 subject="other";
 assert.deepEqual((await history()).entries,[]);
 assert.equal((await history()).balance,0);

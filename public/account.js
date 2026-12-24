@@ -5,6 +5,7 @@ try { lang=localStorage.getItem("creator-ua-language")||lang; } catch {}
 if(!Object.hasOwn(languages,lang))lang="uk";
 const t=languages[lang], $=id=>document.getElementById(id);
 document.documentElement.lang=lang;
+$("shopLink").textContent={uk:"Магазин кредитів · Демо",en:"Credit store · Demo",de:"Credit-Shop · Demo",pl:"Sklep z kredytami · Demo",es:"Tienda de créditos · Demo",fr:"Boutique de crédits · Démo"}[lang];
 document.querySelectorAll("[data-i]").forEach(el=>el.textContent=t[el.dataset.i]);
 document.title="КРЕАТОР UA — "+t.heading;
 const showStatus=(key="",error=false)=>{$("status").textContent=t[key]||"";$("status").classList.toggle("error",error);};

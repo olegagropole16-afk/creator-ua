@@ -71,7 +71,7 @@ check("failed job update rolls back the refund",async()=>{
   assert.equal(balance(),5);
 });
 
-const order={userId:"u",invoiceId:"inv1",plan:"pro"};
+const order={userId:"u",invoiceId:"inv1",plan:"creator"};
 const paid={id:"evt1",invoiceId:"inv1",amountMinor:999,currency:"USD",status:"paid"};
 check("sandbox: pay once, fail and refund once, then succeed",async()=>{
   const {db,sql,balance}=setup();
@@ -79,22 +79,22 @@ check("sandbox: pay once, fail and refund once, then succeed",async()=>{
   assert.equal(await simulateInvoice(db,order,paid),"duplicate");
   assert.equal(await simulateInvoice(db,order,{...paid,id:"evt2"}),"duplicate");
   assert.equal(await simulateInvoice(db,{...order,invoiceId:"inv2"},{...paid,invoiceId:"inv2"}),"duplicate");
-  assert.equal(balance(),305);
+  assert.equal(balance(),255);
   const first=await reserveText(db,"u","first",1);
-  assert.equal(balance(),304);
+  assert.equal(balance(),254);
   assert.equal(await settleText(db,"u",first.jobId,"failed"),true);
   assert.equal(await settleText(db,"u",first.jobId,"failed"),false);
-  assert.equal(balance(),305);
+  assert.equal(balance(),255);
   const second=await reserveText(db,"u","second",1);
   assert.equal(await settleText(db,"u",second.jobId,"succeeded"),true);
-  assert.equal(balance(),304);
+  assert.equal(balance(),254);
   assert.equal(sql.prepare("SELECT count(*) n FROM payment_events").get().n,1);
 });
 check("sandbox: reject mismatches or pending payments without writing",async()=>{
   const {db,balance,sql}=setup();
   for(const patch of [{status:"pending"},{amountMinor:1},{currency:"EUR"},{invoiceId:"inv2"}])
     await assert.rejects(simulateInvoice(db,order,{...paid,...patch}),TypeError);
-  await assert.rejects(simulateInvoice(db,{...order,plan:"starter"},paid),TypeError);
+  await assert.rejects(simulateInvoice(db,{...order,plan:"free"},paid),TypeError);
   assert.equal(sql.prepare("SELECT count(*) n FROM payment_events").get().n,0);
   assert.equal(balance(),5);
 });
@@ -105,12 +105,12 @@ check("sandbox: a missing account rolls back receipt so delivery can retry",asyn
   await assert.rejects(simulateInvoice(db,other,paid),/credit account missing/);
   sql.exec("INSERT INTO credit_accounts VALUES ('v',0,'now')");
   assert.equal(await simulateInvoice(db,other,paid),"credited");
-  assert.equal(sql.prepare("SELECT balance FROM credit_accounts WHERE user_id='v'").get().balance,300);
+  assert.equal(sql.prepare("SELECT balance FROM credit_accounts WHERE user_id='v'").get().balance,250);
 });
 check("sandbox: distinct invoices add each plan once",async()=>{
   const {db,balance}=setup();
   for(const [plan,{usdCents}] of Object.entries(trialPlans)){
     await simulateInvoice(db,{...order,plan,invoiceId:plan},{...paid,id:plan,invoiceId:plan,amountMinor:usdCents});
   }
-  assert.equal(balance(),3105);
+  assert.equal(balance(),2555);
 });

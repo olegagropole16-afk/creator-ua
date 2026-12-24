@@ -2,9 +2,10 @@
 // A future adapter must verify signatures and bind orders to authenticated users
 // using server-side records. Never forward a client payload to this module.
 export const trialPlans = Object.freeze({
-  pro: Object.freeze({usdCents:999, credits:300}),
-  premium: Object.freeze({usdCents:1999, credits:800}),
-  business: Object.freeze({usdCents:3999, credits:2000})
+  start: Object.freeze({usdCents:499, credits:100}),
+  creator: Object.freeze({usdCents:999, credits:250}),
+  pro: Object.freeze({usdCents:2499, credits:700}),
+  business: Object.freeze({usdCents:4999, credits:1500})
 });
 
 export async function simulateInvoice(db, order, event) {
