@@ -24,7 +24,62 @@ const entryTypes=["grant","purchase","reservation","capture","refund","adjustmen
 const historyPanel=$("creditHistory"),creditRows=$("creditRows");
 $("creditTitle").textContent=historyTitle;
 let historyRequest=0;
+// Owner-only rehearsal. Never write to the actual account or call a provider.
+const trialCopy={
+ uk:["Тест кредитів","Демо на цьому пристрої. Без AI та оплати. Після оновлення сторінки тест почнеться заново.","Тестовий баланс","Тема допису","Мій перший бізнес","Створити демотекст (−1)","Перевірити повернення","Почати заново","Тестова помилка. Кредит повернуто.","Кредити закінчились. Почни заново.","З чого почалася твоя історія? Розкажи про перший крок у коментарях."],
+ en:["Credit test","Local demo. No AI or payments. Reloading resets it.","Test balance","Post topic","My first business","Create demo text (−1)","Test refund","Restart","Test error. Credit refunded.","Out of credits. Restart.","How did your story begin? Share your first step in the comments."],
+ pl:["Test kredytów","Lokalne demo bez AI i płatności. Odświeżenie resetuje test.","Saldo testowe","Temat wpisu","Moja pierwsza firma","Utwórz tekst demo (−1)","Sprawdź zwrot","Zacznij od nowa","Błąd testowy. Kredyt zwrócono.","Brak kredytów. Zacznij od nowa.","Jak zaczęła się Twoja historia? Opisz pierwszy krok w komentarzu."],
+ de:["Credits testen","Lokale Demo ohne KI oder Zahlung. Neuladen setzt sie zurück.","Testguthaben","Thema","Mein erstes Unternehmen","Demotext erstellen (−1)","Erstattung testen","Neu starten","Testfehler. Guthaben erstattet.","Keine Credits mehr. Bitte neu starten.","Wie begann deine Geschichte? Beschreibe deinen ersten Schritt in den Kommentaren."],
+ es:["Probar créditos","Demo local sin IA ni pagos. Se reinicia al recargar.","Saldo de prueba","Tema","Mi primer negocio","Crear texto de prueba (−1)","Probar devolución","Reiniciar","Error de prueba. Crédito devuelto.","Sin créditos. Reinicia la prueba.","¿Cómo empezó tu historia? Comparte tu primer paso en los comentarios."],
+ fr:["Tester les crédits","Démo locale sans IA ni paiement. Recharger réinitialise le test.","Solde test","Sujet","Ma première entreprise","Créer un texte démo (−1)","Tester le remboursement","Recommencer","Erreur simulée. Crédit remboursé.","Crédits épuisés. Recommencez.","Comment votre histoire a-t-elle commencé ? Racontez votre premier pas en commentaire."]
+}[lang];
+let trialBalance=0, trialSequence=0, trialEntries=[];
+function drawTrial(){
+  $("trialTotal").textContent=trialCopy[2]+" · "+trialBalance;
+  $("trialLog").textContent=trialEntries.join("\n");
+}
+function resetTrial(){
+  trialSequence++;
+  $("trialCreate").disabled=$("trialError").disabled=busy;
+  trialBalance=10;
+  trialEntries=["+10 · "+entryNames[0]];
+  $("trialTopic").value="";
+  $("trialOutput").textContent="";
+  drawTrial();
+}
+function runTrial(fail){
+  if($("trialCredits").hidden||busy||$("trialCreate").disabled)return;
+  if(trialBalance<1){$("trialOutput").textContent=trialCopy[9];return;}
+  const topic=$("trialTopic").value.trim()||trialCopy[4];
+  trialBalance--;
+  trialEntries.unshift("−1 · "+entryNames[2]);
+  drawTrial();
+  const seq=++trialSequence;
+  $("trialOutput").textContent=t.loading;
+  $("trialCreate").disabled=$("trialError").disabled=true;
+  setTimeout(()=>{
+    if(seq!==trialSequence)return;
+    if(fail){
+      trialBalance++;
+      trialEntries.unshift("+1 · "+entryNames[4]);
+    }else trialEntries[0]="−1 · "+entryNames[3];
+    trialEntries.length=Math.min(trialEntries.length,20);
+    $("trialOutput").textContent=fail?trialCopy[8]:topic+" — "+trialCopy[10];
+    drawTrial();
+    $("trialCreate").disabled=$("trialError").disabled=busy;
+  },450);
+}
+["trialTitle","trialHint",null,"trialLabel",null,"trialCreate","trialError","trialReset"].forEach((id,i)=>{
+  if(id)$(id).textContent=trialCopy[i];
+});
+$("trialTopic").placeholder=trialCopy[4];
+$("trialCreate").onclick=()=>runTrial(false);
+$("trialError").onclick=()=>runTrial(true);
+$("trialReset").onclick=resetTrial;
 function clearCredits(){
+  $("trialCredits").hidden=true;
+  $("trialCredits").open=false;
+  resetTrial();
   historyRequest++;
   historyPanel.hidden=true;
   historyPanel.open=false;
@@ -120,6 +175,7 @@ async function showSession(session){
       $("accountInfo").hidden=false;
       historyPanel.hidden=false;
       $("pilot").hidden=profile.textPreview!==true;
+      $("trialCredits").hidden=profile.textPreview!==true;
       $("balanceNote").textContent=profile.textPreview&&lang==="uk"
         ? "Це кредити КРЕАТОР UA. Поповнення OpenAI API на них не впливає. Приватний тест доступний і за нульового балансу сайту."
         : t.pending;

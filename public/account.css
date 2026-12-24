@@ -12,3 +12,12 @@
 #creditRows>div{display:grid;grid-template-columns:1fr auto;gap:2px 8px;border-top:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere;color:var(--text)}
 #creditRows small{grid-column:1/-1;color:var(--muted)}
 #creditRows .positive{color:#90e5c9}
+
+#trialCredits{border:1px solid var(--blue);border-radius:14px;padding:0 14px;background:#131e33}
+#trialTitle{padding:14px 0;font-weight:650;cursor:pointer}
+.trialBody{display:grid;gap:14px;padding-bottom:12px;overflow-wrap:anywhere}
+#trialTotal{color:#98e8d0;font-size:20px}
+#trialError{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:12px;padding:12px}
+#trialLog,#trialHint{color:var(--muted);font-size:14px;white-space:pre-line}
+#trialLog{border-top:1px solid var(--line);padding-top:10px;max-height:10rem;overflow:auto}
+#trialOutput:empty{display:none}

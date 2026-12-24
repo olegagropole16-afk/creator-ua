@@ -8,9 +8,9 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0; style-src 'self'; connect-src 'self' https://motjgrcobujzfhjbfgkg.supabase.co; img-src 'self'; base-uri 'none'; form-action 'self'">
 <title>КРЕАТОР UA — Особистий кабінет</title>
-<link rel="stylesheet" href="/account.css?v=9">
+<link rel="stylesheet" href="/account.css?v=10">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
-<script defer src="/account.js?v=9"></script>
+<script defer src="/account.js?v=10"></script>
 </head>
 <body>
 <header><a class="brand" href="/"><span class="logo">✦</span> КРЕАТОР <span>UA</span></a><a href="/" data-i="back">На головну</a></header>
@@ -43,6 +43,19 @@
 <details id="creditHistory" hidden>
 <summary id="creditTitle">Історія кредитів</summary>
 <div id="creditRows" aria-live="polite"></div>
+</details>
+<details id="trialCredits" hidden>
+<summary id="trialTitle">Тест кредитів</summary>
+<div class="trialBody">
+<small id="trialHint"></small>
+<strong id="trialTotal" aria-live="polite"></strong>
+<label><span id="trialLabel"></span><input id="trialTopic" maxlength="100" autocomplete="off"></label>
+<button type="button" class="primary" id="trialCreate"></button>
+<button type="button" id="trialError"></button>
+<div id="trialOutput" role="status"></div>
+<div id="trialLog"></div>
+<button type="button" class="link" id="trialReset"></button>
+</div>
 </details>
 <details id="accountInfo" hidden><summary>ID</summary><code id="accountId"></code></details>
 <form id="pilot" hidden>

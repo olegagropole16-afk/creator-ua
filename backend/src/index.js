@@ -143,6 +143,7 @@ async function handle(request, env) {
       status: "scaffold",
       textPreviewVersion: 7,
       creditHistoryVersion: 1,
+      creditDemoVersion: 1,
       databaseConfigured: Boolean(env.DB),
       authConfigured: Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY),
       generationEnabled: false,
