@@ -15,6 +15,11 @@ database_name = "creator-ua-db"
 database_id = "d2a05558-3d83-42a4-81f6-0f914a520524"
 migrations_dir = "backend/migrations"
 
+# Private media storage; never enable public bucket access.
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "creator-ua-media"
+
 # AI provider credentials belong in Cloudflare Secrets, never in this file.
 
 # Supabase public project configuration (publishable key, NOT a secret).

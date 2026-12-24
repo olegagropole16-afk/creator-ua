@@ -248,6 +248,7 @@ async function handle(request, env) {
       ownerImageEnabled: imageEnabled(env,"generate"),
       ownerCreditEnabled: env.OWNER_CREDIT_TEST==="one-shot-v1",
       databaseConfigured: Boolean(env.DB),
+      mediaStorageConfigured: Boolean(env.MEDIA),
       authConfigured: Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY),
       generationEnabled: false,
       paymentsEnabled: false
@@ -260,7 +261,7 @@ async function handle(request, env) {
         { id: "text", label: "Тексти та ідеї", status: env.OPENAI_API_KEY ? "public_text_disabled" : "setup_required" },
         { id: "image", label: "Фото та зображення", status: env.OPENAI_API_KEY ? "private_image_ready_public_disabled" : "setup_required" },
         { id: "video", label: "AI-відео", status: env.RUNWAYML_API_SECRET ? "provider_key_present_backend_pending" : "setup_required" },
-        { id: "music", label: "AI-музика", status: env.RUNWAYML_API_SECRET ? "provider_key_present_backend_pending" : "setup_required" }
+        { id: "music", label: "AI-музика", status: "setup_required" }
       ],
       note: "Catalog preview only. Public generation is intentionally disabled until billing, authentication, credit accounting and provider jobs pass end-to-end tests."
     }, 200, origin);
