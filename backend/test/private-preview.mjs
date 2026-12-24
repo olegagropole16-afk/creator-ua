@@ -262,7 +262,9 @@ const sample={action:"save",mode:"text",kind:"demo",prompt:"Привіт",text:"
 subject="owner";
 env.TEXT_PREVIEW_ID_HASH=Buffer.from(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(profile.user.id))).toString("hex");
 assert.equal((await callWorks(sample)).status,403);
+assert.equal((await (await call()).json()).worksCloudTest,false);
 env.WORKS_CLOUD_TEST="on";
+assert.equal((await (await call()).json()).worksCloudTest,true);
 assert.equal((await callWorks(null,{auth:false})).status,401);
 assert.equal((await callWorks()).status,503);
 db.exec(readFileSync(new URL("../migrations/0003_saved_works.sql",import.meta.url),"utf8"));
@@ -280,6 +282,7 @@ assert.equal((await (await callWorks(null,{id:saved.id})).json()).work.text,samp
 assert.equal((await (await callWorks()).json()).works.length,1);
 const ownerHash=env.TEXT_PREVIEW_ID_HASH;
 subject="other";
+assert.equal((await (await call()).json()).worksCloudTest,false);
 assert.equal((await callWorks(null,{id:saved.id})).status,403);
 const other=(await (await call()).json()).user.id;
 // Simulate a separately enabled test owner to verify query-level isolation.

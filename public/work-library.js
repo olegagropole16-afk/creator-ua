@@ -36,7 +36,7 @@
   function status(message){$("workLibraryStatus").textContent=message||"";}
   function button(label,handler){const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=handler;return b;}
   function canSave(){return !!(result&&hasResult&&$("output").textContent===result.text);}
-  function updateSave(){ $("saveWork").disabled=!canSave(); }
+  function updateSave(){ $("saveWork").disabled=!canSave(); cloudButtons(); }
   function render(){
     const w=l();$("saveWork").textContent=w[1];$("workLibraryHint").textContent=w[2];
     $("workLibraryList").replaceChildren();
@@ -73,7 +73,8 @@
   }
   function setScope(next){
     if(next!==null&&(typeof next!=="string"||!/^[A-Za-z0-9_-]{1,80}$/.test(next)))next=null;
-    if(next===null){accountScope=null;fallbackChosen=false;if(scope!==null||result?.kind==="ai")clearOutput();scope=null;$("workLibrary").open=false;status("");render();return;}
+    if(next===null){clearCloud();accountScope=null;fallbackChosen=false;if(scope!==null||result?.kind==="ai")clearOutput();scope=null;$("workLibrary").open=false;status("");render();return;}
+    if(cloudAccess&&cloudAccess.uid!==next)clearCloud();
     accountScope=next==="guest"?null:next;
     if(accountScope&&scope==="guest"&&fallbackChosen){render();return;}
     if(next!==scope){
@@ -117,6 +118,107 @@
       localStorage.setItem(key(),JSON.stringify(remaining));render();status(l()[11]);
     }catch{status(l()[9]);}
   }
+  // Separate, explicitly opt-in server library. Local save remains unchanged.
+  const cloudCopy={
+    uk:["Хмарні роботи","Зберегти у хмарі","Оновити список","Приватний тест: натискаючи «Зберегти у хмарі», ти передаєш текст і завдання на сервер для зберігання у своєму акаунті. До 30 робіт. Фото не завантажуються. Видалення прибирає роботу з активної бібліотеки; копії можуть залишатися у резервних копіях.","Робіт у хмарі поки немає.","Збережено у хмарі.","Вже є у хмарі.","Не вдалося з'єднатися з хмарою. Локальні роботи не змінено.","Ліміт 30 робіт. Видали непотрібну.","Видалити роботу з хмари?","Видалено з хмари.","Відкрито з хмари.","Зачекай…","Онови список, щоб побачити роботи.","Онови сторінку та увійди в акаунт.","Збережено, але список не оновився. Натисни «Оновити список»."],
+    en:["Cloud works","Save to cloud","Refresh list","Private test: saving sends the text and prompt to the server in your account. Up to 30 works. Photos are not uploaded. Deletion removes the active record; backups may retain copies.","No cloud works yet.","Saved to cloud.","Already in cloud.","Cloud unavailable. Local works unchanged.","30-work limit. Delete an unwanted work.","Delete this cloud work?","Deleted from cloud.","Opened from cloud.","Please wait…","Refresh to view your works.","Refresh the page and sign in.","Saved, but the list could not refresh. Refresh the list."],
+    pl:["Prace w chmurze","Zapisz w chmurze","Odśwież listę","Test prywatny: zapis przesyła tekst i polecenie na serwer konta. Do 30 prac. Zdjęcia nie są przesyłane. Kopie zapasowe mogą zachować usuniętą pracę.","Brak prac w chmurze.","Zapisano w chmurze.","Już zapisano.","Chmura niedostępna. Prace lokalne bez zmian.","Limit 30 prac. Usuń zbędną.","Usunąć pracę z chmury?","Usunięto z chmury.","Otwarto z chmury.","Czekaj…","Odśwież listę prac.","Odśwież stronę i zaloguj się.","Zapisano, ale lista się nie odświeżyła."],
+    es:["Trabajos en la nube","Guardar en la nube","Actualizar lista","Prueba privada: guardar envía texto e instrucción al servidor de tu cuenta. Hasta 30 trabajos. No se suben fotos. Las copias de seguridad pueden conservar trabajos eliminados.","No hay trabajos en la nube.","Guardado en la nube.","Ya guardado.","Nube no disponible. Los trabajos locales no cambian.","Límite de 30 trabajos. Elimina uno.","¿Eliminar de la nube?","Eliminado de la nube.","Abierto desde la nube.","Espera…","Actualiza la lista de trabajos.","Actualiza la página e inicia sesión.","Guardado, pero no se actualizó la lista."],
+    de:["Cloud-Werke","In der Cloud speichern","Liste aktualisieren","Privater Test: Speichern sendet Text und Auftrag an den Server deines Kontos. Bis zu 30 Werke. Keine Fotos werden hochgeladen. Sicherungen können gelöschte Werke enthalten.","Keine Cloud-Werke.","In der Cloud gespeichert.","Bereits gespeichert.","Cloud nicht verfügbar. Lokale Werke unverändert.","Limit 30 Werke. Lösche ein Werk.","Aus der Cloud löschen?","Aus Cloud gelöscht.","Aus Cloud geöffnet.","Bitte warten…","Aktualisiere die Werkliste.","Seite neu laden und anmelden.","Gespeichert, Liste konnte nicht aktualisiert werden."],
+    fr:["Créations dans le cloud","Enregistrer dans le cloud","Actualiser la liste","Test privé : l'enregistrement envoie le texte et la consigne au serveur de votre compte. Jusqu'à 30 créations. Aucune photo envoyée. Les sauvegardes peuvent conserver les créations supprimées.","Aucune création dans le cloud.","Enregistré dans le cloud.","Déjà enregistré.","Cloud indisponible. Créations locales inchangées.","Limite de 30 créations. Supprimez-en une.","Supprimer du cloud ?","Supprimé du cloud.","Ouvert depuis le cloud.","Patientez…","Actualisez la liste des créations.","Actualisez la page et connectez-vous.","Enregistré, mais la liste n'a pas été actualisée."]
+  };
+  const cc=()=>cloudCopy[currentLang()]||cloudCopy.en;
+  let cloudAccess=null,cloudVersion=0,cloudBusy=false,cloudItems=null;
+  const cloudStatus=i=>{$("cloudStatus").textContent=i===null?"":cc()[i];};
+  function cloudReady(){return !!cloudAccess&&!!accountScope&&cloudAccess.uid===accountScope;}
+  function cloudSaveReady(){return cloudReady()&&!cloudBusy&&canSave()&&(result.kind!=="ai"||scope===accountScope);}
+  function cloudButtons(){
+    $("saveCloudWork").disabled=!cloudSaveReady();
+    $("cloudRefresh").disabled=!cloudReady()||cloudBusy;
+    $("cloudList").querySelectorAll?.("button").forEach(b=>{b.disabled=cloudBusy;});
+  }
+  function cloudRender(){
+    const c=cc(),w=l();
+    $("cloudWorks").hidden=!cloudReady();
+    $("cloudTitle").textContent=c[0]+(cloudItems===null?"":" · "+cloudItems.length+"/30");
+    $("cloudHint").textContent=c[3];$("saveCloudWork").textContent=c[1];$("cloudRefresh").textContent=c[2];
+    $("cloudList").replaceChildren();
+    if(cloudReady()&&cloudItems!==null){
+      if(!cloudItems.length){const p=document.createElement("p");p.textContent=c[4];$("cloudList").append(p);}
+      for(const item of cloudItems){
+        const card=document.createElement("article"),title=document.createElement("strong"),preview=document.createElement("p"),meta=document.createElement("p"),actions=document.createElement("div");
+        title.textContent=(item.prompt||item.preview).replace(/\s+/g," ").trim().slice(0,100)||w[16];
+        meta.textContent=(item.kind==="ai"?w[14]:w[13])+" · "+new Date(item.date).toLocaleString(currentLang(),{dateStyle:"short",timeStyle:"short"});
+        preview.textContent=item.preview;
+        actions.className="outputtools";actions.append(button(w[4],()=>cloudAction("open",item.id)),button(w[5],()=>cloudAction("delete",item.id)));
+        card.append(title,meta,preview,actions);$("cloudList").append(card);
+      }
+    }
+    cloudButtons();
+  }
+  function clearCloud(){
+    cloudVersion++;cloudAccess=null;cloudItems=null;cloudBusy=false;
+    $("cloudWorks").open=false;cloudStatus(null);cloudRender();
+  }
+  function setCloudAccess(uid,request){
+    clearCloud();
+    if(typeof request!=="function"||uid!==accountScope||!uid)return;
+    cloudAccess={uid,request};cloudStatus(13);cloudRender();
+  }
+  const cloudID=id=>typeof id==="string"&&/^[a-f0-9]{64}$/.test(id);
+  const cloudMeta=x=>x&&cloudID(x.id)&&modes.includes(x.mode)&&["demo","ai"].includes(x.kind)&&typeof x.prompt==="string"&&x.prompt.length<=4000&&typeof x.preview==="string"&&x.preview.length<=320&&Number.isSafeInteger(x.date)&&x.date>0&&x.date<8640000000000000;
+  async function cloudAction(action,id){
+    if(!cloudReady()||cloudBusy)return;
+    if(action==="save"&&!cloudSaveReady())return;
+    if((action==="open"||action==="delete")&&!cloudID(id))return;
+    if(action==="delete"&&!window.confirm(cc()[9]))return;
+    const access=cloudAccess,version=cloudVersion;
+    const current=()=>cloudReady()&&cloudVersion===version&&cloudAccess===access;
+    const send=async(path,body)=>{
+      const r=await access.request(path,body);
+      if(!current())throw Error("stale");
+      if(r.status===401||r.status===403){clearCloud();$("statusline").textContent=cc()[14];throw Error("auth");}
+      return {ok:r.ok,data:await r.json()};
+    };
+    const refresh=async()=>{
+      const r=await send("",null);
+      if(!r.ok||!Array.isArray(r.data.works)||r.data.works.length>30||!r.data.works.every(cloudMeta))throw Error("list");
+      if(current()){cloudItems=r.data.works;cloudRender();}
+    };
+    cloudBusy=true;cloudStatus(12);cloudButtons();
+    try{
+      if(action==="refresh"){await refresh();if(current())cloudStatus(null);}
+      if(action==="save"){
+        // Snapshot the visible text only; no photo attachment or local library upload.
+        const r=await send("",{action:"save",text:result.text,prompt:result.prompt,mode:result.mode,kind:result.kind});
+        if(!current())return;
+        if(!r.ok){cloudStatus(r.data.error==="limit"?8:7);return;}
+        if(!["saved","already_saved"].includes(r.data.state)||!cloudID(r.data.id))throw Error("save");
+        const msg=r.data.state==="saved"?5:6;
+        try{await refresh();if(current())cloudStatus(msg);}catch{if(current())cloudStatus(15);}
+      }
+      if(action==="open"){
+        const r=await send("?id="+id,null),x=r.data.work;
+        if(!r.ok||!validEntry(x)||x.id!==id)throw Error("open");
+        if(!current())return;
+        scope=accountScope;fallbackChosen=false;
+        document.querySelector('[data-mode="'+x.mode+'"]')?.click();
+        $("prompt").value=x.prompt;hasResult=true;$("output").textContent=x.text;
+        setResult(x);render();$("statusline").textContent=cc()[11];cloudStatus(11);
+        $("output").scrollIntoView?.({block:"nearest"});
+      }
+      if(action==="delete"){
+        const r=await send("",{action:"delete",id});
+        if(!r.ok||r.data.state!=="deleted")throw Error("delete");
+        if(current()){cloudItems=cloudItems?.filter(x=>x.id!==id)??null;cloudRender();cloudStatus(10);}
+      }
+    }catch{if(current())cloudStatus(7);}
+    finally{if(current()){cloudBusy=false;cloudButtons();}}
+  }
+  $("saveCloudWork").onclick=()=>cloudAction("save");
+  $("cloudRefresh").onclick=()=>cloudAction("refresh");
+  $("cloudWorks").addEventListener("toggle",()=>{if($("cloudWorks").open&&cloudReady()&&cloudItems===null&&!cloudBusy)cloudAction("refresh");});
+
   $("saveWork").onclick=save;
   $("workLibrarySwitch").onclick=()=>{
     if(scope===null){scope="guest";fallbackChosen=true;status("");render();return;}
@@ -125,8 +227,9 @@
     scope=scope==="guest"?accountScope:"guest";
     fallbackChosen=scope==="guest";status("");render();
   };
-  $("lang").addEventListener("change",()=>{status("");render();});
+  $("lang").addEventListener("change",()=>{status("");render();cloudRender();});
   window.addEventListener("storage",event=>{if(scope!==null&&(event.key===null||event.key===key()))render();});
-  window.creatorLibrary={setScope,setResult};
-  render();
+  window.creatorLibrary={setScope,setResult,setCloudAccess};
+  render();cloudRender();
 })();
+

@@ -94,6 +94,17 @@
   const profile=await response.json();
   if(epoch!==version)return;
   library?.setScope(typeof profile.user?.id==="string"?profile.user.id:null);
+  if(profile.worksCloudTest===true&&typeof profile.user?.id==="string"){
+    library?.setCloudAccess?.(profile.user.id,async(path,body)=>{
+      const {data:{session:current}}=await client.auth.getSession();
+      if(epoch!==version||!current||current.user.id!==subject)throw Error("session");
+      return fetch("/api/v1/works"+path,{
+        method:body?"POST":"GET",cache:"no-store",
+        headers:{Authorization:"Bearer "+current.access_token,...(body?{"Content-Type":"application/json"}:{})},
+        ...(body?{body:JSON.stringify(body)}:{})
+      });
+    });
+  }
   if(!profile.textPreview||!Number.isInteger(profile.remaining))return;
   owner=profile.user.id;
   left=profile.remaining;
@@ -154,3 +165,4 @@
   $("privateTools").hidden=false;
   render();
 })().catch(()=>{document.getElementById("privateTools").hidden=true;});
+

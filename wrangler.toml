@@ -28,3 +28,6 @@ TEXT_PREVIEW_ID_HASH = "fea12efa292875f538e11f8542d293bc23b6dabb23a7e171303202c8
 OWNER_CREDIT_TEST = "off"
 # Private image pilot paused after provider permission error.
 OWNER_IMAGE_TEST = "off"
+# Private owner-only cloud works pilot; no paid AI requests.
+WORKS_CLOUD_TEST = "on"
+

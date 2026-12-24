@@ -133,3 +133,51 @@ test('library initializes inline before any external deferred scripts',()=>{
   assert.ok(html.indexOf(tag)<html.indexOf('<script defer'));
   assert.doesNotMatch(html,/<script[^>]+src="\/work-library\.js/);
 });
+
+test('cloud pilot requires verified account and explicit save; opens and deletes a cloud work without changing local storage',async()=>{
+  const {nodes,lib,result,storage,setConfirm}=open();
+  const id="a".repeat(64),requests=[];
+  const work={id,mode:"social",kind:"demo",prompt:"Topic",text:"Draft",date:Date.now()};
+  let saved=false;
+  const send=async(path,body)=>{
+    requests.push({path,body});
+    if(body?.action==="save"){saved=true;return Response.json({state:"saved",id},{status:201});}
+    if(body?.action==="delete"){saved=false;return Response.json({state:"deleted"});}
+    if(path)return Response.json({work});
+    return Response.json({works:saved?[{...work,preview:"Draft"}]:[]});
+  };
+  lib.setCloudAccess("owner",send);
+  assert.equal(nodes.cloudWorks.hidden,true);
+  lib.setScope("owner");lib.setCloudAccess("owner",send);
+  assert.equal(nodes.cloudWorks.hidden,false);assert.equal(nodes.saveCloudWork.disabled,true);
+  result("Draft","Topic","demo","social");
+  assert.equal(nodes.saveCloudWork.disabled,false);assert.equal(requests.length,0);
+  await nodes.saveCloudWork.onclick();
+  assert.deepEqual(JSON.parse(JSON.stringify(requests[0])),{path:"",body:{action:"save",text:"Draft",prompt:"Topic",mode:"social",kind:"demo"}});
+  assert.equal(nodes.cloudTitle.textContent,"Хмарні роботи · 1/30");
+  assert.equal(storage.size,0);
+  await nodes.cloudList.children[0].children[3].children[0].onclick();
+  assert.equal(nodes.output.textContent,"Draft");
+  setConfirm(false);await nodes.cloudList.children[0].children[3].children[1].onclick();assert.equal(saved,true);
+  setConfirm(true);await nodes.cloudList.children[0].children[3].children[1].onclick();assert.equal(saved,false);
+  assert.equal(nodes.cloudTitle.textContent,"Хмарні роботи · 0/30");
+  lib.setScope(null);
+  assert.equal(nodes.cloudWorks.hidden,true);assert.equal(nodes.cloudList.children.length,0);assert.equal(nodes.output.textContent,"placeholder");
+});
+
+test('late cloud data cannot appear after logout; failed list does not pretend that works are empty',async()=>{
+  const {nodes,lib}=open();lib.setScope("owner");
+  let deliver;
+  lib.setCloudAccess("owner",()=>new Promise(resolve=>{deliver=resolve;}));
+  const pending=nodes.cloudRefresh.onclick();
+  lib.setScope(null);lib.setScope("other");
+  deliver(Response.json({works:[{id:"a".repeat(64),mode:"text",kind:"ai",prompt:"secret",preview:"secret",date:1}]}));
+  await pending;
+  assert.equal(nodes.cloudWorks.hidden,true);
+  assert.equal(nodes.cloudList.children.length,0);
+  lib.setCloudAccess("other",async()=>Response.json({error:"storage_unavailable"},{status:503}));
+  await nodes.cloudRefresh.onclick();
+  assert.equal(nodes.cloudTitle.textContent,"Хмарні роботи");
+  assert.match(nodes.cloudStatus.textContent,/Не вдалося/);
+  assert.equal(nodes.cloudList.children.length,0);
+});

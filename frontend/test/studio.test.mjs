@@ -5,7 +5,7 @@ import {runInNewContext} from 'node:vm';
 const source=readFileSync(new URL('../../public/studio.js',import.meta.url),'utf8');
 const html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8');
 const node=()=>({children:[],replaceChildren(){this.children=[]},append(x){this.children.push(x)},addEventListener(){},scrollIntoView(){},click(){}});
-async function openStudio(authenticated,owner,remaining=1,photoRemaining=0,initialSignIn=false){
+async function openStudio(authenticated,owner,remaining=1,photoRemaining=0,initialSignIn=false,cloudEnabled=false){
  const elements=Object.fromEntries([...html.matchAll(/ id="([^"]+)"/g)].map(m=>[m[1],node()]));
  const $=id=>elements[id];
  $('privateTools').hidden=true;
@@ -13,21 +13,22 @@ async function openStudio(authenticated,owner,remaining=1,photoRemaining=0,initi
  $('tone').selectedIndex=2;
  const session=authenticated?{user:{id:"auth"},access_token:"mock"}:null;
  const storage=new Map();
- const requests=[],scopes=[],works=[];
+ const requests=[],scopes=[],works=[],cloud=[];
  const auth={onAuthStateChange(fn){this.change=fn},getSession:async()=>{if(initialSignIn)auth.change("SIGNED_IN",session);return {data:{session}}}};
- const context={window:{creatorLibrary:{setScope:s=>scopes.push(s),setResult:w=>works.push(w)},creatorCapture:photoRemaining?{
+ const context={window:{creatorLibrary:{setScope:s=>scopes.push(s),setResult:w=>works.push(w),setCloudAccess:(uid,send)=>cloud.push({uid,send})},creatorCapture:photoRemaining?{
    hasPhoto:()=>true,lock(){},clear(){},
    selection:()=>$("sendPhoto").checked?{photo:"mock",photoConsent:true}:{blocked:"Підтвердь фото"}
  }:undefined,supabase:{createClient:()=>({auth})}},document:{getElementById:$,querySelector:node,createElement:node},
    $,mode:"social",hasResult:false,currentLang:()=>"uk",
    sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
    fetch:async(url,opts)=>{
-     if(url==="/api/v1/me")return Response.json({textPreview:owner,user:{id:"owner"},remaining,photoRemaining});
+     if(url==="/api/v1/me")return Response.json({textPreview:owner,user:{id:"owner"},remaining,photoRemaining,worksCloudTest:cloudEnabled});
+     if(url.startsWith("/api/v1/works")){requests.push({url,opts});return Response.json({works:[]});}
      requests.push(JSON.parse(opts.body));
      return Response.json({text:"Тест",remaining:0,photoRemaining:0});
    }};
  await runInNewContext(source,context);
- return {$,requests,storage,auth,scopes,works};
+ return {$,requests,storage,auth,scopes,works,cloud};
 }
 test("demo visitors do not get a private button",async()=>{
  for(const signedIn of [false,true]){
@@ -76,4 +77,18 @@ test("startup SIGNED_IN event does not lock library awaiting account verificatio
  const {scopes,$}=await openStudio(true,true,1,0,true);
  assert.equal(scopes.at(-1),"owner");
  assert.equal($("privateTools").hidden,false);
+});
+
+
+test("cloud authorization is independent of AI attempts; requests use current verified session",async()=>{
+  const {cloud,requests,auth}=await openStudio(true,false,0,0,false,true);
+  assert.equal(cloud.length,1);
+  assert.equal(cloud[0].uid,"owner");
+  assert.equal(requests.length,0);
+  await cloud[0].send("",null);
+  assert.equal(requests[0].url,"/api/v1/works");
+  assert.equal(requests[0].opts.headers.Authorization,"Bearer mock");
+  auth.change("SIGNED_OUT",null);
+  await assert.rejects(cloud[0].send("",null),/session/);
+  assert.equal(requests.length,1);
 });

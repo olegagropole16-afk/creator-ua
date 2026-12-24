@@ -275,6 +275,7 @@ async function handle(request, env) {
       ).bind(auth.user.id).first();
       const textPreview=await canPreview(env,auth.user);
       return json({ user: auth.user, credits: account?.balance ?? 0, textPreview,
+        worksCloudTest:await ownerWorksAllowed(env,auth.user.id),
         ownerCreditTest:textPreview&&env.OWNER_CREDIT_TEST==="one-shot-v1",
         imagePilot:textPreview ? await imagePilotStatus(env,auth.user.id) : undefined,
         photoRemaining:textPreview ? await photoLeft(env) : undefined,
