@@ -64,16 +64,19 @@ test("copy, download and clear controls remain available", () => {
 
 test("pricing is identified as a draft, not an active offer", () => {
   const html = readFileSync(new URL("../../public/index.html", import.meta.url), "utf8");
-  assert.match(html, /не активна пропозиція/);
-  assert.match(html, /ціни та обсяги кредитів будуть затверджені/);
+  assert.match(html, /Ціни в доларах США попередні/);
+  assert.match(html, /Оплата вимкнена/);
 });
 
 
-test("four subscription previews show agreed USD amounts without active checkout", () => {
+test("five one-time credit packs show preview USD amounts without active checkout", () => {
  const html = readFileSync(new URL("../../public/index.html", import.meta.url), "utf8");
- for (const plan of ["starter","pro","premium","business"]) assert.ok(html.includes('data-plan="'+plan+'"'));
- for (const price of ["$0","$9.99","$19.99","$39.99"]) assert.ok(html.includes(price));
- assert.equal((html.match(/<button class="btn(?: secondary)?" disabled>/g)||[]).length, 3);
+ for (const plan of ["free","start","creator","pro","business"]) assert.ok(html.includes('data-plan="'+plan+'"'));
+ for (const price of ["$0","$4.99","$9.99","$24.99","$49.99"]) assert.ok(html.includes(price));
+ const shop=html.slice(html.indexOf('id="plans"'),html.indexOf('id="help"'));
+ assert.equal((shop.match(/data-plan="/g)||[]).length,5);
+ assert.doesNotMatch(shop,/<form|<input|href="https?:/);
+ assert.match(shop,/Гроші не списуються, кредити не нараховуються/);
 });
 test("install manifest is present and support points to a public issue tracker", () => {
  const html = readFileSync(new URL("../../public/index.html", import.meta.url), "utf8");
