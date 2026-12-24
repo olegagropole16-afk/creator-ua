@@ -20,6 +20,15 @@
     fr:["Créations invité sur l’appareil","Créations du compte","Ouvrir invité","Ouvrir compte","Les brouillons démo sont enregistrables sans vérifier le compte.","Enregistré dans les créations invité.","Actualisez et connectez-vous pour enregistrer le texte IA.","Ouvrez dans Safari ou téléchargez .txt."]
   };
   const sc=()=>scopeCopy[currentLang()]||scopeCopy.en;
+  const exportCopy={
+    uk:["Завантажити всі (.txt)","Файл міститиме завдання й тексти лише поточної локальної бібліотеки. Файл не зашифрований. Продовжити?","Файл підготовлено.","Не вдалося підготувати файл.","Завдання","Результат"],
+    en:["Download all (.txt)","Export prompts and texts from the current local library only? The file is not encrypted.","File prepared.","Could not prepare the file.","Prompt","Result"],
+    pl:["Pobierz wszystkie (.txt)","Pobrać polecenia i teksty tylko z bieżącej lokalnej biblioteki? Plik nie jest szyfrowany.","Plik gotowy.","Nie udało się przygotować pliku.","Polecenie","Wynik"],
+    es:["Descargar todo (.txt)","¿Exportar las solicitudes y textos solo de la biblioteca local actual? El archivo no está cifrado.","Archivo preparado.","No se pudo preparar el archivo.","Solicitud","Resultado"],
+    de:["Alles herunterladen (.txt)","Anfragen und Texte nur aus der aktuellen lokalen Bibliothek exportieren? Die Datei ist nicht verschlüsselt.","Datei vorbereitet.","Datei konnte nicht vorbereitet werden.","Anfrage","Ergebnis"],
+    fr:["Tout télécharger (.txt)","Exporter les demandes et les textes de la bibliothèque locale actuelle uniquement ? Le fichier n’est pas chiffré.","Fichier préparé.","Impossible de préparer le fichier.","Demande","Résultat"]
+  };
+  const ec=()=>exportCopy[currentLang()]||exportCopy.en;
   let scope=null,accountScope=null,result=null,items=[],available=false,fallbackChosen=false;
   const key=()=>keyPrefix+(scope==="guest"?"guest":"account:"+scope);
   const validResult=x=>x&&typeof x.text==="string"&&x.text.trim()&&x.text.length<=30000&&typeof x.prompt==="string"&&x.prompt.length<=4000&&modes.includes(x.mode)&&["demo","ai"].includes(x.kind);
@@ -41,6 +50,7 @@
     const w=l();$("saveWork").textContent=w[1];$("workLibraryHint").textContent=w[2];
     $("workLibraryList").replaceChildren();
     available=false;items=[];
+    $("exportWorks").textContent=ec()[0];$("exportWorks").hidden=true;$("exportWorks").disabled=true;
     $("workLibrarySwitch").hidden=scope!==null&&!accountScope;
     $("workLibrarySwitch").textContent=scope==="guest"?sc()[3]:sc()[2];
     updateSave();
@@ -49,6 +59,8 @@
     $("workLibraryTitle").textContent=w[0]+" · "+items.length+"/"+limit;
     $("workLibraryHint").textContent=(scope==="guest"?sc()[0]:sc()[1])+". "+w[2];
     if(!available)return;
+    const exportable=items.length>0&&(scope!=="guest"||items.every(x=>x.kind==="demo"));
+    $("exportWorks").hidden=!exportable;$("exportWorks").disabled=!exportable;
     if(!items.length){const p=document.createElement("p");p.textContent=w[3];$("workLibraryList").append(p);}
     const own=scope;
     for(const item of items){
@@ -109,6 +121,24 @@
       $("prompt").value=item.prompt;hasResult=true;$("output").textContent=item.text;
       setResult(item);$("statusline").textContent=l()[12];$("output").scrollIntoView?.({block:"nearest"});
     }catch{status(l()[9]);}
+  }
+  function exportLocal(){
+    if(scope===null||!available)return;
+    const own=scope;
+    try{
+      const all=read();if(!all.length||(own==="guest"&&all.some(x=>x.kind!=="demo"))){render();return;}
+      if(!window.confirm(ec()[1])||scope!==own)return;
+      const c=ec(),heading="KREATOR UA — "+(own==="guest"?sc()[0]:sc()[1]);
+      const text=heading+"\n\n"+all.map((item,i)=>{
+        const kind=item.kind==="ai"?l()[14]:l()[13];
+        const label=localeText[currentLang()]?.side?.[modes.indexOf(item.mode)]||item.mode;
+        return (i+1)+". "+kind+" · "+label+" · "+new Date(item.date).toISOString()+"\n"+c[4]+": "+item.prompt+"\n\n"+c[5]+":\n"+item.text;
+      }).join("\n\n────────────────────\n\n");
+      const blob=new Blob([text],{type:"text/plain;charset=utf-8"});
+      const url=URL.createObjectURL(blob);
+      try{const a=document.createElement("a");a.href=url;a.download="creator-ua-works.txt";a.click();status(c[2]);}
+      finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    }catch{status(ec()[3]);}
   }
   function remove(id){
     if(!window.confirm(l()[10]))return;
@@ -220,6 +250,7 @@
   $("cloudWorks").addEventListener("toggle",()=>{if($("cloudWorks").open&&cloudReady()&&cloudItems===null&&!cloudBusy)cloudAction("refresh");});
 
   $("saveWork").onclick=save;
+  $("exportWorks").onclick=exportLocal;
   $("workLibrarySwitch").onclick=()=>{
     if(scope===null){scope="guest";fallbackChosen=true;status("");render();return;}
     if(!accountScope)return;
@@ -232,4 +263,3 @@
   window.creatorLibrary={setScope,setResult,setCloudAccess};
   render();cloudRender();
 })();
-

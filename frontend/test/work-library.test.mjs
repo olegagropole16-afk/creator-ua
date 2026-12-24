@@ -8,8 +8,9 @@ function open(storage=new Map(),language='uk'){
   const node=()=>({children:[],value:'',textContent:'',open:false,disabled:false,
     append(...children){this.children.push(...children)},replaceChildren(){this.children=[]},addEventListener(type,fn){this[type]=fn},scrollIntoView(){},click(){}});
   const nodes=Object.fromEntries([...html.matchAll(/ id="([^"]+)"/g)].map(m=>[m[1],node()]));
-  let confirm=true,blocked=false,serial=0;
-  const context={window:{confirm:()=>confirm,addEventListener(){}},document:{createElement:node,querySelector:node},
+  let confirm=true,blocked=false,serial=0;const downloads=[];let file=null;
+  const context={window:{confirm:()=>confirm,addEventListener(){}},document:{createElement(tag){const el=node();if(tag==='a')el.click=()=>downloads.push({name:el.download,file});return el;},querySelector:node},
+    Blob:class{constructor(parts,options){this.text=parts.join('');this.type=options.type}},URL:{createObjectURL(blob){file=blob;return 'blob:test';},revokeObjectURL(){}},setTimeout(fn){fn()},
     localStorage:{getItem(k){if(blocked)throw Error('blocked');return storage.get(k)??null;},setItem(k,v){if(blocked)throw Error('blocked');storage.set(k,v)}},
     crypto:{randomUUID:()=>String(++serial)+'-'+Math.random()},
     $:id=>nodes[id],hasResult:false,currentLang:()=>language,localeText:Object.fromEntries(['uk','en','pl','es','fr','de'].map(k=>[k,{side:['Text','Social','Idea','Image','Video','Music'],output:'placeholder'}]))};
@@ -18,7 +19,7 @@ function open(storage=new Map(),language='uk'){
   const result=(text='Example',prompt='Prompt',kind='demo',mode='social')=>{
     nodes.output.textContent=text;context.hasResult=true;lib.setResult({text,prompt,kind,mode});
   };
-  return {nodes,lib,storage,context,result,setConfirm:b=>{confirm=b},block:b=>{blocked=b}};
+  return {nodes,lib,storage,context,result,downloads,setConfirm:b=>{confirm=b},block:b=>{blocked=b}};
 }
 const entries=(storage,key)=>JSON.parse(storage.get('creator-ua:works:v1:'+key)||'[]');
 test('explicit save, deduplication, restore after refresh, deletion with confirmation',()=>{
@@ -180,4 +181,22 @@ test('late cloud data cannot appear after logout; failed list does not pretend t
   assert.equal(nodes.cloudTitle.textContent,"Хмарні роботи");
   assert.match(nodes.cloudStatus.textContent,/Не вдалося/);
   assert.equal(nodes.cloudList.children.length,0);
+});
+
+
+test('local backup exports only the selected library, requires confirmation, and never changes storage',()=>{
+  const {nodes,lib,result,storage,downloads,setConfirm,block}=open();
+  assert.equal(nodes.exportWorks.hidden,true);
+  lib.setScope('guest');result('Guest text','Guest brief');nodes.saveWork.onclick();
+  lib.setScope('owner');result('Private text','Private brief','ai');nodes.saveWork.onclick();
+  assert.equal(nodes.exportWorks.disabled,false);const before=JSON.stringify([...storage]);
+  setConfirm(false);nodes.exportWorks.onclick();assert.equal(downloads.length,0);
+  setConfirm(true);nodes.exportWorks.onclick();assert.equal(downloads.length,1);
+  assert.equal(downloads[0].name,'creator-ua-works.txt');assert.match(downloads[0].file.text,/Private text/);assert.match(downloads[0].file.text,/Private brief/);
+  assert.doesNotMatch(downloads[0].file.text,/Guest text|Guest brief|account:owner/);
+  assert.equal(downloads[0].file.type,'text/plain;charset=utf-8');
+  nodes.workLibrarySwitch.onclick();nodes.exportWorks.onclick();assert.equal(downloads.length,2);
+  assert.match(downloads[1].file.text,/Guest text/);assert.doesNotMatch(downloads[1].file.text,/Private text/);assert.equal(JSON.stringify([...storage]),before);
+  lib.setScope(null);nodes.exportWorks.onclick();assert.equal(downloads.length,2);assert.equal(nodes.exportWorks.hidden,true);
+  lib.setScope('owner');block(true);nodes.exportWorks.onclick();assert.equal(downloads.length,2);assert.match(nodes.workLibraryStatus.textContent,/Не вдалося/);
 });
