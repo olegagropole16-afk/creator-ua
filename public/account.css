@@ -21,3 +21,8 @@
 #trialLog,#trialHint{color:var(--muted);font-size:14px;white-space:pre-line}
 #trialLog{border-top:1px solid var(--line);padding-top:10px;max-height:10rem;overflow:auto}
 #trialOutput:empty{display:none}
+
+#creditPilot summary{cursor:pointer;color:var(--blue);padding:12px 0}
+#creditPrompt,#creditGrant{width:100%;box-sizing:border-box;padding:12px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;font:inherit}
+#creditConsent{width:auto}
+#creditResult{white-space:pre-wrap;overflow-wrap:anywhere}

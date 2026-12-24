@@ -1,5 +1,47 @@
 import {generateText, textInput, PreviewFailure} from "./text-provider.js";
 
+import {reserveText,settleText} from "./text-credits.js";
+
+// Private one-shot pilot. Client input cannot set the user, price or number of calls.
+const pilotKey="owner-credit-v1";
+async function creditedPilot(request,env,origin){
+  const reply=(status,state,text)=>json({state,text},status,origin);
+  if(env.OWNER_CREDIT_TEST!=="one-shot-v1")return reply(403,"disabled");
+  const auth=await requireUser(request,env);
+  if(auth.error)return reply(auth.status,"auth");
+  if(!await canPreview(env,auth.user))return reply(403,"disabled");
+  const size=Number(request.headers.get("content-length"));
+  if(!request.headers.get("content-type")?.startsWith("application/json")||!size||size>8000)return reply(400,"invalid");
+  const uid=auth.user.id;
+  let body,input;
+  try{body=await request.json();}catch{return reply(400,"invalid");}
+  if(body?.action==="grant"){
+      const result=await env.DB.prepare(`INSERT INTO credit_ledger
+        (id,user_id,amount,entry_type,idempotency_key,description,created_at)
+        VALUES (?,?,1,'grant',?,'Приватний тест AI',datetime('now'))
+        ON CONFLICT(idempotency_key) DO NOTHING`).bind(crypto.randomUUID(),uid,pilotKey+":"+uid).run();
+      return reply(200,result.meta.changes===1?"granted":"already_granted");
+    }
+  try{
+    if(body.action!=="generate"||body.confirmApiCost!==true||typeof body.language!=="string"||
+       body.prompt.length>1000)return reply(400,"invalid");
+    input=textInput({prompt:body.prompt,language:body.language});
+  }catch{return reply(400,"invalid");}
+  const grant=await env.DB.prepare("SELECT id FROM credit_ledger WHERE user_id=? AND idempotency_key=?").bind(uid,pilotKey+":"+uid).first();
+  if(!grant)return reply(409,"grant_required");
+  const hold=await reserveText(env.DB,uid,pilotKey,1);
+  if(hold.state!=="reserved")return reply(409,hold.state);
+  let output;
+  try{output=await generateText(env,input);}
+  catch(error){
+    // Transport failures have unknown outcomes. Leave the hold for reconciliation.
+    if(!(error instanceof PreviewFailure)||error.message==="provider_failure")return reply(202,"pending");
+  }
+  const ok=!!output?.text&&!output.partial;
+  if(!await settleText(env.DB,uid,hold.jobId,ok?"succeeded":"failed"))return reply(202,"pending");
+  return ok?reply(200,"succeeded",output.text):reply(502,"refunded");
+}
+
 async function canPreview(env,user) {
   if (!user.id || !env.OPENAI_API_KEY || !env.OPENAI_TEXT_MODEL || !env.TEXT_PREVIEW_ID_HASH) return false;
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(user.id));
@@ -136,6 +178,7 @@ async function handle(request, env) {
   }
 
   const url = new URL(request.url);
+  if(request.method==="POST"&&url.pathname==="/api/v1/owner-credit-test")return creditedPilot(request,env,origin);
   if (request.method === "POST" && url.pathname === "/api/v1/text-preview") return preview(request,env,origin);
   if (request.method === "GET" && url.pathname === "/health") {
     return json({
@@ -144,6 +187,8 @@ async function handle(request, env) {
       textPreviewVersion: 7,
       creditHistoryVersion: 1,
       creditDemoVersion: 1,
+      ownerCreditVersion: 1,
+      ownerCreditEnabled: env.OWNER_CREDIT_TEST==="one-shot-v1",
       databaseConfigured: Boolean(env.DB),
       authConfigured: Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY),
       generationEnabled: false,
@@ -172,6 +217,7 @@ async function handle(request, env) {
       ).bind(auth.user.id).first();
       const textPreview=await canPreview(env,auth.user);
       return json({ user: auth.user, credits: account?.balance ?? 0, textPreview,
+        ownerCreditTest:textPreview&&env.OWNER_CREDIT_TEST==="one-shot-v1",
         photoRemaining:textPreview ? await photoLeft(env) : undefined,
         remaining:textPreview ? await attemptsLeft(env) : undefined }, 200, origin);
     }

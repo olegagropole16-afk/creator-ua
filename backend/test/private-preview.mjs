@@ -154,3 +154,48 @@ subject="other";
 assert.deepEqual((await history()).entries,[]);
 assert.equal((await history()).balance,0);
 console.log("Credit history and account isolation passed");
+
+async function pilot(body){
+  const raw=JSON.stringify(body);
+  const response=await api.fetch(new Request("https://example.org/api/v1/owner-credit-test",{
+    method:"POST",body:raw,headers:{Authorization:"Bearer mock","Content-Type":"application/json","Content-Length":String(Buffer.byteLength(raw))}
+  }),env);
+  return (await response.json()).state;
+}
+const gift={action:"grant"};
+const create={action:"generate",prompt:"Тест генерації",language:"uk",confirmApiCost:true,cost:0};
+subject="owner";
+assert.equal(await pilot(gift),"disabled");
+env.OWNER_CREDIT_TEST="one-shot-v1";
+subject="other";
+assert.equal(await pilot(gift),"disabled");
+let upstream=0;
+const authFetch=globalThis.fetch;
+for(const [kind,expected,balance] of [["completed","succeeded",0],["quota","refunded",1],["partial","refunded",1],["timeout","pending",0]]){
+  subject="fixture-"+kind;
+  const user=(await (await call()).json()).user;
+  env.TEXT_PREVIEW_ID_HASH=Buffer.from(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(user.id))).toString("hex");
+  assert.equal((await (await call()).json()).ownerCreditTest,true);
+  assert.equal(await pilot(create),"grant_required");
+  assert.equal(await pilot(gift),"granted");
+  assert.equal(await pilot(gift),"already_granted");
+  assert.equal((await history()).balance,1);
+  assert.equal(await pilot({...create,confirmApiCost:false}),"invalid");
+  const before=upstream;
+  globalThis.fetch=async(url,opts)=>{
+    if(String(url).startsWith(env.SUPABASE_URL))return authFetch(url,opts);
+    upstream++;
+    if(kind==="timeout")throw new Error("timeout");
+    if(kind==="quota")return Response.json({error:{code:"insufficient_quota"}},{status:429});
+    return Response.json({status:kind==="partial"?"incomplete":"completed",incomplete_details:{reason:"max_output_tokens"},
+      output:[{type:"message",role:"assistant",content:[{type:"output_text",text:"Успіх"}]}]});
+  };
+  const outcomes=await Promise.all([pilot(create),pilot(create)]);
+  assert.deepEqual(outcomes.sort(),[expected,"duplicate"].sort());
+  assert.equal(await pilot(create),"duplicate");
+  assert.equal(upstream,before+1);
+  assert.equal((await history()).balance,balance);
+  assert.equal((await history()).entries.filter(e=>e.entry_type==="refund").length,balance);
+}
+globalThis.fetch=authFetch;
+console.log("Owner AI credit flow passed with simulated upstream");

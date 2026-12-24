@@ -76,7 +76,19 @@ $("trialTopic").placeholder=trialCopy[4];
 $("trialCreate").onclick=()=>runTrial(false);
 $("trialError").onclick=()=>runTrial(true);
 $("trialReset").onclick=resetTrial;
+const pilotMessages={
+  granted:"Тестовий кредит нараховано.",already_granted:"Кредит уже нараховувався.",
+  grant_required:"Спершу отримай тестовий кредит.",insufficient:"Недостатньо кредитів.",
+  duplicate:"Цей запит уже прийнято. Перевір історію кредитів.",
+  invalid:"Перевір тему й підтвердження витрат.",
+  refunded:"Генерація не завершилась. Кредит сайту повернуто.",
+  pending:"Результат невідомий. Перевір історію кредитів. Не повторюй запит."
+};
 function clearCredits(){
+  $("creditPilot").hidden=true;
+  $("creditPilot").open=false;
+  $("creditResult").textContent=$("creditPrompt").value="";
+  $("creditConsent").checked=false;
   $("trialCredits").hidden=true;
   $("trialCredits").open=false;
   resetTrial();
@@ -176,6 +188,7 @@ async function showSession(session){
       historyPanel.hidden=false;
       $("pilot").hidden=profile.textPreview!==true;
       $("trialCredits").hidden=profile.textPreview!==true;
+      $("creditPilot").hidden=profile.ownerCreditTest!==true;
       $("balanceNote").textContent=profile.textPreview&&lang==="uk"
         ? "Це кредити КРЕАТОР UA. Поповнення OpenAI API на них не впливає. Приватний тест доступний і за нульового балансу сайту."
         : t.pending;
@@ -332,3 +345,40 @@ $("pilot").onsubmit=async event=>{
   }catch{if(own===revision)$("pilotResult").textContent=pilotLabels[4];}
   finally{sending=false;$("pilotSend").disabled=exhausted;}
 };
+
+async function requestCreditPilot(action){
+  if(busy||$("creditPilot").hidden)return;
+  const body={action};
+  if(action==="generate"){
+    if(!$("creditConsent").checked)return;
+    body.confirmApiCost=true;
+    body.prompt=$("creditPrompt").value.trim();
+    body.language=lang;
+    $("creditConsent").checked=false;
+  }
+  const own=revision;
+  lock(true);
+  $("creditResult").textContent=t.loading;
+  try{
+    const {data}=await client.auth.getSession();
+    if(own!==revision)return;
+    const headers={Authorization:"Bearer "+data.session.access_token};
+    const response=await fetch("/api/v1/owner-credit-test",{method:"POST",
+      headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify(body)});
+    const result=await response.json();
+    if(own!==revision)return;
+    $("creditResult").textContent=result.state==="succeeded"?result.text:
+      (pilotMessages[result.state]||pilotMessages.pending);
+    const panel=$("creditHistory");
+    if(panel.open)await panel.ontoggle();
+    else{
+      const recent=await (await fetch("/api/v1/credits",{headers,cache:"no-store"})).json();
+      if(own===revision&&recent.userId===$("accountId").textContent&&Number.isSafeInteger(recent.balance))
+        $("balance").textContent=String(recent.balance);
+    }
+  }catch{
+    if(own===revision&&$("creditResult").textContent===t.loading)$("creditResult").textContent=pilotMessages.pending;
+  }finally{lock(false);}
+}
+$("creditGrant").onclick=()=>requestCreditPilot("grant");
+$("creditForm").onsubmit=event=>{event.preventDefault();return requestCreditPilot("generate");};
