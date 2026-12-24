@@ -30,6 +30,17 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 @media(max-width:600px){.help,.plans{grid-template-columns:1fr}.top{height:auto;min-height:65px;padding:10px 0}.nav{flex-wrap:wrap;gap:8px}.navright{margin-left:auto}.brand{white-space:nowrap}.navright a{display:none}.links{display:flex;width:100%;order:3;gap:18px;justify-content:space-between}.links a{font-size:12px}.side{max-width:100%}.studio{min-width:0;grid-template-columns:minmax(0,1fr)}section[id]{scroll-margin-top:108px}.lang{max-width:145px}.hero{padding-top:32px}.plan .price{font-size:32px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 @media(max-width:600px){.navright a.account-link{display:inline-flex;white-space:nowrap;text-decoration:none}.navright .lang{max-width:110px}.navright{gap:6px}.navright .account-link{padding:9px 10px;font-size:12px}.nav{gap:6px}.brand{font-size:12px}.brand .logo{width:32px;height:32px}}
+
+#privateTools{margin:16px 0;padding:16px;border-radius:16px;background:linear-gradient(120deg,#172b46,#231f41);border:1px solid #465381}
+#privateTools[hidden]{display:none}
+#privateTools small{display:block;color:#ced9ef;margin:10px 0;line-height:1.5}
+#privateTools button{white-space:normal;cursor:pointer}
+#privateTools .btn{width:100%;min-height:48px}
+#privateTools button:disabled{opacity:.6;cursor:default}
+#privateTools summary{cursor:pointer;color:#bee1ff;padding:10px 0}
+#privateTools details button{color:#e2e8ff;background:#111829;border:1px solid #465381;border-radius:10px;padding:10px;text-align:left;width:100%;margin-top:5px;overflow-wrap:anywhere}
+#studio .output{font-size:16px;line-height:1.6}
+#aiMessage{color:#ffdbb1;white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -66,6 +77,13 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 <div class="work"><h3 id="tooltitle">AI Генератор текстів</h3><p id="tooldesc">Опиши, що хочеш створити, — отримай стартовий варіант.</p>
 <label class="fieldlabel" for="prompt">ТВОЄ ЗАВДАННЯ</label><div class="quick"><button type="button" data-example="post">Пост для соцмереж</button><button type="button" data-example="video">Сценарій Reels</button><button type="button" data-example="song">Ідея пісні</button><button type="button" data-example="ad">Реклама бізнесу</button></div><textarea id="prompt" maxlength="4000" placeholder="Наприклад: Напиши рекламний пост для кав'ярні з теплою атмосферою..."></textarea>
 <div class="workrow"><select id="tone" aria-label="Стиль"><option>Креативний стиль</option><option>Професійний стиль</option><option>Дружній стиль</option><option>Енергійний стиль</option></select><button class="btn" id="generate">Створити ✦</button></div>
+<div id="privateTools" hidden>
+<strong id="aiLabel"></strong>
+<small id="aiNote"></small>
+<button type="button" class="btn" id="aiRun"></button>
+<div id="aiMessage" role="status"></div>
+<details><summary id="aiSummary"></summary><div id="aiList"></div><button type="button" id="aiForget"></button></details>
+</div>
 <div class="output" id="output" role="status" aria-live="polite">Тут з'явиться результат демо-генерації. Реальні AI-моделі підключимо на наступному етапі.</div>
 <div class="outputtools"><button type="button" id="copyoutput">Копіювати результат</button><button type="button" id="downloadoutput">Зберегти .txt</button><button type="button" id="clearoutput">Очистити</button></div><div class="statusline" id="statusline" aria-live="polite"></div><div class="notice">Демо-версія інтерфейсу: результат створюється локальним шаблоном, зовнішні AI-моделі та облік кредитів ще не підключені.</div>
 </div></div></section>
@@ -199,4 +217,6 @@ langSelect.addEventListener("change",()=>{const next=langSelect.value;applyLocal
 applyLocale(savedLang);
 
 </script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
+<script defer src="/studio.js?v=6"></script>
 </body></html>

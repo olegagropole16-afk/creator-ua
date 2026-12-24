@@ -13,11 +13,12 @@ globalThis.fetch=async (url,opts)=>{
   if(String(url).startsWith(env.SUPABASE_URL))return Response.json({id:subject});
   assert.equal(url,"https://api.openai.com/v1/responses");
   calls++;
+  if(calls===1)assert.match(JSON.parse(opts.body).instructions,/social media.*friendly/);
   if(fail)return Response.json({error:{code:"credit_balance_exhausted",type:"insufficient_quota",message:"private data"}},{status:429});
   return Response.json({status:"completed",output:[{type:"message",role:"assistant",content:[{type:"output_text",text:"Привіт"}]}]});
 };
-async function call(prompt,auth=true){
-  const body=JSON.stringify({prompt,language:"uk"});
+async function call(prompt,auth=true,options={}){
+  const body=JSON.stringify({prompt,language:"uk",...options});
   return api.fetch(new Request("https://example.org/api/v1/"+(prompt?"text-preview":"me"),{
     headers:{...(auth?{Authorization:"Bearer test"}:{}),...(prompt?{"Content-Type":"application/json","Content-Length":String(Buffer.byteLength(body))}:{})},
     ...(prompt?{method:"POST",body}:{})}),env);
@@ -34,8 +35,10 @@ assert.equal((await (await call()).json()).textPreview,false);
 assert.equal((await call("hello")).status,403);
 subject="owner";
 assert.equal((await call("x")).status,400);
+assert.equal((await call("hello",true,{mode:"unknown"})).status,400);
+assert.equal((await call("hello",true,{tone:"unknown"})).status,400);
 assert.equal(calls,0);
-assert.equal((await (await call("hello")).json()).text,"Привіт");
+assert.equal((await (await call("hello",true,{mode:"social",tone:"friendly"})).json()).text,"Привіт");
 fail=true;
 const failed=await call("hello");
 assert.equal(failed.status,502);

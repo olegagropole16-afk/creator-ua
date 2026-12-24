@@ -130,7 +130,7 @@ $("logout").onclick=async ()=>{
     client.auth.onAuthStateChange((event,session)=>{
       // Do not await any other SDK auth method inside this callback.
       if(event==="PASSWORD_RECOVERY"){showRecovery();return;}
-      if(event==="SIGNED_OUT"){revision++;recovering=false;showMode("login");return;}
+      if(event==="SIGNED_OUT"){try{sessionStorage.removeItem("creator:recent");}catch{}revision++;recovering=false;showMode("login");return;}
       if(event==="SIGNED_IN"&&!busy&&!recovering)setTimeout(()=>{if(!busy&&!recovering)showSession(session);},0);
     });
     const {data,error}=await client.auth.getSession();
@@ -206,6 +206,15 @@ $("pilot").onsubmit=async event=>{
     const result=await response.json();
     if(own===revision){
       if(Number.isInteger(result.remaining))displayAttempts(result.remaining);
+      if(response.ok && result.text){
+        try{
+          const user=$("accountId").textContent;
+          const previous=JSON.parse(sessionStorage.getItem("creator:recent")||"null");
+          const items=previous?.user===user?previous.items:[];
+          items.unshift({text:showPreview(result),date:Date.now()});
+          sessionStorage.setItem("creator:recent",JSON.stringify({user,items:items.slice(0,10)}));
+        }catch{}
+      }
       $("pilotResult").textContent=response.ok&&result.text?showPreview(result):previewError(response.status,result.error);
     }
   }catch{if(own===revision)$("pilotResult").textContent=pilotLabels[4];}

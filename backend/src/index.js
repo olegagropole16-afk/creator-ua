@@ -27,9 +27,9 @@ async function preview(request,env,origin) {
   if (!(await canPreview(env,auth.user))) return fail(403);
   let input;
   try {
-    const {prompt,language} = await request.json();
-    if (typeof language !== "string") return fail(400);
-    input = textInput({prompt,language});
+    const {prompt,language,mode="text",tone="creative"} = await request.json();
+    if (typeof language !== "string" || typeof mode !== "string" || typeof tone !== "string") return fail(400);
+    input = textInput({prompt,language,mode,tone});
   } catch { return fail(400); }
   const id = crypto.randomUUID();
   const claim = await env.DB.prepare(`
@@ -129,7 +129,7 @@ async function handle(request, env) {
     return json({
       service: "creator-ua-api",
       status: "scaffold",
-      textPreviewVersion: 5,
+      textPreviewVersion: 6,
       databaseConfigured: Boolean(env.DB),
       authConfigured: Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY),
       generationEnabled: false,
