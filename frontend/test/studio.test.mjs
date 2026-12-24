@@ -13,9 +13,9 @@ async function openStudio(authenticated,owner,remaining=1,photoRemaining=0){
  $('tone').selectedIndex=2;
  const session=authenticated?{user:{id:"auth"},access_token:"mock"}:null;
  const storage=new Map();
- const requests=[];
+ const requests=[],scopes=[],works=[];
  const auth={onAuthStateChange(fn){this.change=fn},getSession:async()=>({data:{session}})};
- const context={window:{creatorCapture:photoRemaining?{
+ const context={window:{creatorLibrary:{setScope:s=>scopes.push(s),setResult:w=>works.push(w)},creatorCapture:photoRemaining?{
    hasPhoto:()=>true,lock(){},clear(){},
    selection:()=>$("sendPhoto").checked?{photo:"mock",photoConsent:true}:{blocked:"Підтвердь фото"}
  }:undefined,supabase:{createClient:()=>({auth})}},document:{getElementById:$,querySelector:node,createElement:node},
@@ -27,7 +27,7 @@ async function openStudio(authenticated,owner,remaining=1,photoRemaining=0){
      return Response.json({text:"Тест",remaining:0,photoRemaining:0});
    }};
  await runInNewContext(source,context);
- return {$,requests,storage,auth};
+ return {$,requests,storage,auth,scopes,works};
 }
 test("demo visitors do not get a private button",async()=>{
  for(const signedIn of [false,true]){
@@ -37,11 +37,14 @@ test("demo visitors do not get a private button",async()=>{
  }
 });
 test("one owner request, no extra generation on history, limit or logout",async()=>{
- const {$,requests,storage,auth}=await openStudio(true,true);
+ const {$,requests,storage,auth,scopes,works}=await openStudio(true,true);
+ assert.equal(scopes.at(-1),"owner");
  assert.equal($("privateTools").hidden,false);
  await Promise.all([$("aiRun").onclick(),$("aiRun").onclick()]);
  assert.deepEqual(requests,[{prompt:"Новий текст",language:"uk",tone:"friendly",mode:"social"}]);
  assert.equal($("output").textContent,"Тест");
+ assert.equal(works.at(-1).kind,"ai");
+ assert.equal(works.at(-1).mode,"social");
  assert.equal($("aiRun").disabled,true);
  $("output").textContent="";
  $("aiList").children[0].onclick();
@@ -51,6 +54,7 @@ test("one owner request, no extra generation on history, limit or logout",async(
  assert.equal(storage.size,1);
  auth.change("SIGNED_OUT",null);
  assert.equal(storage.size,0);
+ assert.equal(scopes.at(-1),"guest");
  assert.equal($("privateTools").hidden,true);
 });
 

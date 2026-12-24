@@ -1,6 +1,7 @@
 // Owner-only text preview. Demo controls never call the provider.
 (async()=>{
-  if(!window.supabase?.createClient)return;
+  const library=window.creatorLibrary;
+  if(!window.supabase?.createClient){library?.setScope("guest");return;}
   const client=window.supabase.createClient("https://motjgrcobujzfhjbfgkg.supabase.co","sb_publishable_yvS_0a2LKo7MTWI9Qqa6XA_ZpQkqjRv",{
     auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}
   });
@@ -23,10 +24,11 @@
   };
   const key="creator:recent";
   let items=[],owner="",subject="",left=0,busy=false,version=0,showingAI=false;
-  function show(text){
+  function show(text,entry={}){
     hasResult=true;
     showingAI=true;
     $("output").textContent=text;
+    library?.setResult({text,mode:entry.mode||"text",prompt:entry.prompt||"",kind:"ai"});
     $("statusline").textContent="OpenAI";
     $("aiMessage").textContent="";
     $("output").scrollIntoView({block:"nearest"});
@@ -57,7 +59,7 @@
       button.type="button";
       button.disabled=busy;
       button.textContent=new Date(entry.date).toLocaleTimeString(currentLang(),{hour:"2-digit",minute:"2-digit"})+" · "+entry.text.slice(0,70);
-      button.onclick=()=>show(entry.text);
+      button.onclick=()=>show(entry.text,entry);
       $("aiList").append(button);
     }
     document.querySelector("#studio .notice").textContent=l[11];
@@ -65,6 +67,7 @@
     if(!hasResult)$("output").textContent="…";
   }
   function reset(){
+    library?.setScope(null);
     window.creatorCapture?.clear();
     version++;
     owner=subject="";
@@ -77,16 +80,20 @@
     try{sessionStorage.removeItem(key);}catch{}
   }
   client.auth.onAuthStateChange((event,session)=>{
-    if(event==="SIGNED_OUT"||(subject&&session?.user?.id!==subject))reset();
+    if(event==="SIGNED_OUT"){reset();library?.setScope("guest");}
+    else if((subject&&session?.user?.id!==subject)||(!subject&&session?.user?.id&&event!=="INITIAL_SESSION"))reset();
   });
   const epoch=version;
   const {data:{session}}=await client.auth.getSession();
-  if(!session||epoch!==version)return;
+  if(epoch!==version)return;
+  if(!session){library?.setScope("guest");return;}
   subject=session.user.id;
   const response=await fetch("/api/v1/me",{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});
   if(!response.ok)return;
   const profile=await response.json();
-  if(epoch!==version||!profile.textPreview||!Number.isInteger(profile.remaining))return;
+  if(epoch!==version)return;
+  library?.setScope(typeof profile.user?.id==="string"?profile.user.id:null);
+  if(!profile.textPreview||!Number.isInteger(profile.remaining))return;
   owner=profile.user.id;
   left=profile.remaining;
   photoLeft=profile.photoRemaining===1?1:0;
@@ -104,7 +111,7 @@
     if(!owner||busy||!available())return;
     const prompt=$("prompt").value.trim(), language=currentLang();
     if(prompt.length<3){$("aiMessage").textContent=labels()[7];return;}
-    const tone=["creative","professional","friendly","energetic"][$("tone").selectedIndex];
+    const tone=["creative","professional","friendly","energetic"][$("tone").selectedIndex],requestMode=mode;
     const media=window.creatorCapture?.selection() || {};
     if(media.blocked){$("aiMessage").textContent=media.blocked;return;}
     const body=JSON.stringify({prompt,language,tone,mode,...media});
@@ -128,10 +135,11 @@
         return;
       }
       const text=(result.partial?labels()[8]+"\n\n":"")+result.text;
-      items.unshift({text,date:Date.now()});
+      const entry={text,date:Date.now(),prompt,mode:requestMode};
+      items.unshift(entry);
       items=items.slice(0,10);
       try{sessionStorage.setItem(key,JSON.stringify({user:owner,items}));}catch{}
-      show(text);
+      show(text,entry);
     }catch{if(own===version)$("aiMessage").textContent=labels()[9];}
     finally{
       window.creatorCapture?.lock(false);

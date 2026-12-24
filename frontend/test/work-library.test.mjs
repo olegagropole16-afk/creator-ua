@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+const source=readFileSync(new URL('../../public/work-library.js',import.meta.url),'utf8');
+const html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8');
+function open(storage=new Map(),language='uk'){
+  const node=()=>({children:[],value:'',textContent:'',open:false,disabled:false,
+    append(...children){this.children.push(...children)},replaceChildren(){this.children=[]},addEventListener(type,fn){this[type]=fn},scrollIntoView(){},click(){}});
+  const nodes=Object.fromEntries([...html.matchAll(/ id="([^"]+)"/g)].map(m=>[m[1],node()]));
+  let confirm=true,blocked=false,serial=0;
+  const context={window:{confirm:()=>confirm,addEventListener(){}},document:{createElement:node,querySelector:node},
+    localStorage:{getItem(k){if(blocked)throw Error('blocked');return storage.get(k)??null;},setItem(k,v){if(blocked)throw Error('blocked');storage.set(k,v)}},
+    crypto:{randomUUID:()=>String(++serial)+'-'+Math.random()},
+    $:id=>nodes[id],hasResult:false,currentLang:()=>language,localeText:Object.fromEntries(['uk','en','pl','es','fr','de'].map(k=>[k,{side:['Text','Social','Idea','Image','Video','Music'],output:'placeholder'}]))};
+  runInNewContext(source,context);
+  const lib=context.window.creatorLibrary;
+  const result=(text='Example',prompt='Prompt',kind='demo',mode='social')=>{
+    nodes.output.textContent=text;context.hasResult=true;lib.setResult({text,prompt,kind,mode});
+  };
+  return {nodes,lib,storage,context,result,setConfirm:b=>{confirm=b},block:b=>{blocked=b}};
+}
+const entries=(storage,key)=>JSON.parse(storage.get('creator-ua:works:v1:'+key)||'[]');
+test('explicit save, deduplication, restore after refresh, deletion with confirmation',()=>{
+  const storage=new Map(),{nodes,lib,result}=open(storage);
+  lib.setScope('owner');result('<img src=x onerror=alert(1)>','<b>My work</b>','ai');
+  assert.equal(storage.size,0);
+  nodes.saveWork.onclick();
+  nodes.saveWork.onclick();
+  assert.equal(entries(storage,'account:owner').length,1);
+  assert.equal(entries(storage,'account:owner')[0].text,'<img src=x onerror=alert(1)>');
+  const again=open(storage);again.lib.setScope('owner');
+  const card=again.nodes.workLibraryList.children[0];
+  assert.equal(card.children[0].textContent,'<b>My work</b>');
+  card.children[3].children[0].onclick();
+  assert.equal(again.nodes.output.textContent,'<img src=x onerror=alert(1)>');
+  assert.equal(again.nodes.prompt.value,'<b>My work</b>');
+  assert.equal(again.context.hasResult,true);
+  again.setConfirm(false);card.children[3].children[1].onclick();
+  assert.equal(entries(storage,'account:owner').length,1);
+  again.setConfirm(true);card.children[3].children[1].onclick();
+  assert.equal(entries(storage,'account:owner').length,0);
+});
+test('guest and account collections stay separate; logout clears visible result',()=>{
+  const {nodes,lib,result,storage}=open();
+  result();assert.equal(nodes.saveWork.disabled,true);
+  nodes.saveWork.onclick();assert.equal(storage.size,0);
+  lib.setScope('guest');result('guest sample');nodes.saveWork.onclick();
+  lib.setScope('one');assert.equal(nodes.output.textContent,'placeholder');
+  result('account sample');nodes.saveWork.onclick();
+  lib.setScope('two');
+  assert.equal(nodes.workLibraryTitle.textContent,'Мої роботи · 0/30');
+  assert.equal(nodes.saveWork.disabled,true);
+  lib.setScope('guest');
+  assert.equal(entries(storage,'guest')[0].text,'guest sample');
+  assert.equal(nodes.workLibraryList.children[0].children[2].textContent,'guest sample');
+  assert.equal(entries(storage,'account:one')[0].text,'account sample');
+});
+test('bounded collection never silently evicts; storage failures or stale outputs do not save',()=>{
+  const {nodes,lib,result,storage,block}=open();
+  lib.setScope('guest');
+  for(let i=0;i<30;i++){result('work '+i);nodes.saveWork.onclick();}
+  result('extra');nodes.saveWork.onclick();
+  assert.equal(entries(storage,'guest').length,30);
+  assert.equal(entries(storage,'guest')[29].text,'work 0');
+  lib.setScope('owner');result('stale');nodes.output.textContent='other';nodes.saveWork.onclick();
+  assert.equal(entries(storage,'account:owner').length,0);
+  result('blocked');block(true);nodes.saveWork.onclick();
+  assert.match(nodes.workLibraryStatus.textContent,/Не вдалося/);
+  block(false);assert.equal(entries(storage,'account:owner').length,0);
+  storage.set('creator-ua:works:v1:account:owner','bad');
+  lib.setScope('owner');assert.equal(nodes.saveWork.disabled,true);
+  result('should not replace');nodes.saveWork.onclick();
+  assert.equal(storage.get('creator-ua:works:v1:account:owner'),'bad');
+});
+test('six languages present local-only notice',()=>{
+  const labels={uk:'Мої роботи',en:'My works',pl:'Moje prace',es:'Mis trabajos',de:'Meine Werke',fr:'Mes créations'};
+  for(const [lang,title] of Object.entries(labels)){
+    const {nodes,lib}=open(new Map(),lang);lib.setScope('guest');
+    assert.ok(nodes.workLibraryTitle.textContent.startsWith(title));
+    assert.ok(nodes.workLibraryHint.textContent.length>50);
+  }
+});

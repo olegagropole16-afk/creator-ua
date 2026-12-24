@@ -40,6 +40,7 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 #privateTools summary{cursor:pointer;color:#bee1ff;padding:10px 0}
 #privateTools details button{color:#e2e8ff;background:#111829;border:1px solid #465381;border-radius:10px;padding:10px;text-align:left;width:100%;margin-top:5px;overflow-wrap:anywhere}
 #studio .output{font-size:16px;line-height:1.6}
+#workLibrary{margin:18px 0;border:1px solid var(--line);border-radius:16px;padding:14px;background:var(--panel)}#workLibrary summary{cursor:pointer;font-weight:750;color:#d8e7ff}#workLibrary small{display:block;color:var(--muted);margin:10px 0}#workLibrary article{border-top:1px solid var(--line);padding:12px 0;min-width:0}#workLibrary strong,#workLibrary p{overflow-wrap:anywhere;white-space:pre-wrap}#workLibrary p{margin:6px 0;color:var(--muted);font-size:13px}#workLibrary .outputtools{margin-top:6px}#workLibrary button:disabled,#saveWork:disabled{opacity:.55;cursor:not-allowed}#workLibrary [hidden]{display:none}#workLibraryStatus{font-size:13px;color:var(--blue);margin:10px 0;overflow-wrap:anywhere}
 #aiMessage{color:#ffdbb1;white-space:pre-wrap;overflow-wrap:anywhere}
 
 #capture [hidden],#sendPhotoLabel[hidden],#shareResult[hidden]{display:none}
@@ -137,7 +138,7 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 <details><summary id="aiSummary"></summary><div id="aiList"></div><button type="button" id="aiForget"></button></details>
 </div>
 <div class="output" id="output" role="status" aria-live="polite">Тут з'явиться результат демо-генерації. Реальні AI-моделі підключимо на наступному етапі.</div>
-<div class="outputtools"><button type="button" id="copyoutput">Копіювати результат</button><button type="button" id="downloadoutput">Зберегти .txt</button><button type="button" hidden id="shareResult">Поділитися</button><button type="button" id="clearoutput">Очистити</button></div><div class="statusline" id="statusline" aria-live="polite"></div><div class="notice">Демо-версія інтерфейсу: результат створюється локальним шаблоном, зовнішні AI-моделі та облік кредитів ще не підключені.</div>
+<div class="outputtools"><button type="button" id="copyoutput">Копіювати результат</button><button type="button" id="saveWork" disabled>Зберегти в мої роботи</button><button type="button" id="downloadoutput">Зберегти .txt</button><button type="button" hidden id="shareResult">Поділитися</button><button type="button" id="clearoutput">Очистити</button></div><div class="statusline" id="statusline" aria-live="polite"></div><details id="workLibrary"><summary id="workLibraryTitle">Мої роботи</summary><small id="workLibraryHint"></small><div id="workLibraryStatus" role="status" aria-live="polite"></div><div id="workLibraryList"></div></details><div class="notice">Демо-версія інтерфейсу: результат створюється локальним шаблоном, зовнішні AI-моделі та облік кредитів ще не підключені.</div>
 </div></div></section>
 <section class="wrap section" id="plans">
 <div class="secthead"><div><h2>Магазин кредитів</h2><p>Разові пакети без підписки. Ціни в доларах США попередні. Оплата вимкнена.</p></div></div>
@@ -420,11 +421,12 @@ $("generate").addEventListener("click",()=>{
  const draft=lang==="uk"?makeDraft(mode,p,tone):x.guides[index]+"\n\n"+x.task+": "+p+"\n"+x.style+": "+tone;
  $("output").textContent=draft+"\n\n—\n"+x.disclaimer;
  hasResult=true;$("statusline").textContent=x.ready;
+ window.creatorLibrary?.setResult({text:$("output").textContent,prompt:p,mode,kind:"demo"});
 });
 document.querySelectorAll("[data-example]").forEach((b,i)=>b.addEventListener("click",()=>{$("prompt").value=extra[currentLang()].examples[i];$("prompt").focus();}));
 $("copyoutput").addEventListener("click",async()=>{if(!hasResult)return;const x=extra[currentLang()];try{await navigator.clipboard.writeText($("output").textContent);$("statusline").textContent=x.copied;}catch{$("statusline").textContent=x.copyError;}});
 $("downloadoutput").addEventListener("click",()=>{if(!hasResult)return;const blob=new Blob([$("output").textContent],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="creator-ua-result.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$("statusline").textContent=extra[currentLang()].downloaded;});
-$("clearoutput").addEventListener("click",()=>{hasResult=false;$("prompt").value="";$("output").textContent=localeText[currentLang()].output;$("statusline").textContent=extra[currentLang()].cleared;});
+$("clearoutput").addEventListener("click",()=>{window.creatorLibrary?.setResult(null);hasResult=false;$("prompt").value="";$("output").textContent=localeText[currentLang()].output;$("statusline").textContent=extra[currentLang()].cleared;});
 
 const langSelect=document.getElementById("lang");
 let savedLang=(navigator.language||"uk").split("-")[0];try{savedLang=localStorage.getItem("creator-ua-language")||savedLang;}catch(e){}
@@ -435,5 +437,6 @@ applyLocale(savedLang);
 </script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 <script defer src="/capture.js?v=7"></script>
-<script defer src="/studio.js?v=8"></script>
+<script defer src="/work-library.js?v=1"></script>
+<script defer src="/studio.js?v=9"></script>
 </body></html>
