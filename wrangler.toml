@@ -36,5 +36,7 @@ OWNER_IMAGE_TEST = "off"
 # Private owner-only cloud works pilot; no paid AI requests.
 WORKS_CLOUD_TEST = "on"
 # One tiny diagnostic object, explicitly initiated by the verified owner only.
-OWNER_MEDIA_TEST = "one-shot-v1"
+OWNER_MEDIA_TEST = "off"
+# Only after owner approves the prepaid Runway balance and one paid request.
+OWNER_VIDEO_TEST = "off"
 

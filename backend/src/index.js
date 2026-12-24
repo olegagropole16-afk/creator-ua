@@ -1,5 +1,6 @@
 import {ownerWorksAllowed,savedWorks} from "./saved-works.js";
 import {mediaOwner,mediaProbeStatus,mediaProbe} from "./media-probe.js";
+import {videoOwner,videoProfile,startPilot,checkPilot,readPilotVideo,videoRequestBody} from "./video-pilot.js";
 import {generateText, textInput, PreviewFailure} from "./text-provider.js";
 
 import {imageInput,createImage,imageModel,ImageFailure} from "./image-provider.js";
@@ -225,6 +226,17 @@ async function handle(request, env) {
   }
 
   const url = new URL(request.url);
+  if(url.pathname==="/api/v1/owner-video-test"||url.pathname==="/api/v1/owner-video-file"){
+    const auth=await requireUser(request,env);
+    if(auth.error)return json({state:"auth"},auth.status,origin);
+    if(!await videoOwner(env,auth.user.id))return json({state:"disabled"},403,origin);
+    if(url.pathname.endsWith("-file")&&request.method==="GET")return await readPilotVideo(env,auth.user.id)||json({state:"unavailable"},404,origin);
+    if(!url.pathname.endsWith("-test")||request.method!=="POST")return json({state:"invalid"},405,origin);
+    const body=await videoRequestBody(request);
+    if(!["start","check"].includes(body?.action))return json({state:"invalid"},400,origin);
+    const result=body.action==="start"?await startPilot(env,auth.user.id,body):await checkPilot(env,auth.user.id);
+    return json({state:result.state},result.status,origin);
+  }
   if(url.pathname==="/api/v1/owner-media-test"&&request.method==="POST"){
     if(env.OWNER_MEDIA_TEST!=="one-shot-v1")return json({state:"disabled"},403,origin);
     const auth=await requireUser(request,env);
@@ -260,6 +272,7 @@ async function handle(request, env) {
       databaseConfigured: Boolean(env.DB),
       mediaStorageConfigured: Boolean(env.MEDIA),
       ownerMediaTestEnabled: env.OWNER_MEDIA_TEST==="one-shot-v1",
+      ownerVideoTestEnabled: env.OWNER_VIDEO_TEST==="one-shot-v1",
       authConfigured: Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY),
       generationEnabled: false,
       paymentsEnabled: false
@@ -290,6 +303,7 @@ async function handle(request, env) {
         worksCloudTest:await ownerWorksAllowed(env,auth.user.id),
         ownerCreditTest:textPreview&&env.OWNER_CREDIT_TEST==="one-shot-v1",
         mediaProbe:await mediaOwner(env,auth.user.id)?await mediaProbeStatus(env,auth.user.id):undefined,
+        videoPilot:await videoOwner(env,auth.user.id)?await videoProfile(env,auth.user.id):undefined,
         imagePilot:textPreview ? await imagePilotStatus(env,auth.user.id) : undefined,
         photoRemaining:textPreview ? await photoLeft(env) : undefined,
         remaining:textPreview ? await attemptsLeft(env) : undefined }, 200, origin);

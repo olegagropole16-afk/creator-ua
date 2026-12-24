@@ -39,3 +39,10 @@
 #mediaPilot small{color:var(--muted)}
 #mediaConsent{width:auto}
 #mediaStatus{overflow-wrap:anywhere;line-height:1.5}
+#videoPilot{border:1px solid var(--line);border-radius:14px;background:#131e33;padding:0 14px 12px}
+#videoPilot summary{cursor:pointer;color:var(--blue);padding:14px 0;font-weight:600}
+#videoPilot small{color:var(--muted)}
+#videoPrompt{width:100%;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:12px;font:inherit;padding:12px;box-sizing:border-box}
+#videoConsent{width:auto}
+#videoResult{width:100%;max-height:480px;border-radius:12px;background:#0b1220}
+#videoStatus{overflow-wrap:anywhere;line-height:1.5}

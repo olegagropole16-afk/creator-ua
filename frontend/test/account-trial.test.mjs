@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 const read=ext=>readFileSync(new URL('../../public/account.'+ext,import.meta.url),'utf8');
-async function open(owner,imagePilot={generate:'disabled',edit:'disabled'},mediaProbe){
+async function open(owner,imagePilot={generate:'disabled',edit:'disabled'},mediaProbe,videoPilot){
   const els=Object.fromEntries([...read('html').matchAll(/ id="([^"]+)"/g)].map(m=>[m[1],{classList:{toggle(){}},setAttribute(){}}]));
   let callback;
   const timers=[],requests=[],posted=[];
@@ -12,7 +12,7 @@ async function open(owner,imagePilot={generate:'disabled',edit:'disabled'},media
     document:{documentElement:{},getElementById:id=>els[id],querySelectorAll:()=>[]},
     navigator:{language:"uk"},location:{origin:'https://example.org',hash:''},URLSearchParams,
     setTimeout:fn=>timers.push(fn),window:{supabase:{createClient:()=>({auth})}},
-    fetch:async (url,options)=>{requests.push(url);if(url==="/api/v1/owner-image-test"){posted.push(JSON.parse(options.body));return Response.json({state:"succeeded",image:"/9j/test"});}if(url==="/api/v1/owner-media-test"){posted.push(options);return Response.json({state:"succeeded"});}return Response.json({user:{id:"mine"},credits:7,textPreview:owner,remaining:0,imagePilot,mediaProbe})}
+    fetch:async (url,options)=>{requests.push(url);if(url==="/api/v1/owner-image-test"){posted.push(JSON.parse(options.body));return Response.json({state:"succeeded",image:"/9j/test"});}if(url==="/api/v1/owner-media-test"){posted.push(options);return Response.json({state:"succeeded"});}if(url==="/api/v1/owner-video-test"){posted.push(JSON.parse(options.body));return Response.json({state:"processing"},{status:202});}return Response.json({user:{id:"mine"},credits:7,textPreview:owner,remaining:0,imagePilot,mediaProbe,videoPilot})}
   });
   await new Promise(resolve=>setImmediate(resolve));
   return {els,requests,posted,finish:()=>timers.shift()(),logout:()=>callback('SIGNED_OUT')};
@@ -83,4 +83,18 @@ test("media test requires confirmed consent, submits once, and hides on logout",
   assert.match(e.mediaStatus.textContent,/Успішно/);assert.equal(e.mediaSend.disabled,true);
   logout();assert.equal(e.mediaPilot.hidden,true);assert.equal(e.mediaStatus.textContent,'');
   const other=await open(false);assert.equal(other.els.mediaPilot.hidden,true);
+});
+
+test("private video starts only on explicit consent when enabled, never twice, no immediate poll",async()=>{
+  const disabled=await open(true,undefined,undefined,'disabled');
+  disabled.els.videoPrompt.value='sunrise';disabled.els.videoConsent.checked=true;
+  await disabled.els.videoForm.onsubmit({preventDefault(){}});assert.equal(disabled.posted.length,0);
+  const {els:e,posted,logout}=await open(true,undefined,undefined,'ready');
+  e.videoPrompt.value='sunrise';await e.videoForm.onsubmit({preventDefault(){}});assert.equal(posted.length,0);
+  e.videoConsent.checked=true;e.videoConsent.onchange();
+  await Promise.all([e.videoForm.onsubmit({preventDefault(){}}),e.videoForm.onsubmit({preventDefault(){}})]);
+  assert.equal(posted.length,1);assert.equal(posted[0].confirmApiCost,true);assert.equal(e.videoStart.disabled,true);
+  await e.videoCheck.onclick();assert.equal(posted.length,1);
+  logout();assert.equal(e.videoPilot.hidden,true);
+  const other=await open(false);assert.equal(other.els.videoPilot.hidden,true);
 });

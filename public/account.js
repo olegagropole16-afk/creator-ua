@@ -87,6 +87,61 @@ const pilotMessages={
 };
 let imageStates={},imageSequence=0,imagePhoto="",imagePending=false,imageBusy=false;
 let mediaState="",mediaBusy=false;
+let videoState="",videoBusy=false,videoUrl="",videoWaitUntil=0;
+const videoMessages={disabled:"Відеомодуль підготовлено. Платний тест ще не увімкнено.",ready:"Готово до одного платного тесту.",unavailable:"Немає доступу до сховища або Runway.",storage_required:"Спочатку має успішно завершитися тест сховища.",processing:"Runway прийняв завдання. Перевір стан через хвилину.",unknown_start:"Невідомий результат запуску. Не повторюй запит — потрібна ручна перевірка Runway.",wait:"Зачекай хвилину перед наступною перевіркою. Через 2 години потрібна ручна звірка.",storage_pending:"Runway підготував результат, але збереження ще не підтверджено. Перевір стан пізніше.",succeeded:"Відео збережено. Відкрий та завантаж MP4.",failed:"Runway не завершив генерацію. Повторна платна спроба заблокована.",cancelled:"Завдання скасовано.",invalid:"Перевір опис та згоду."};
+function renderVideo(){
+  const checking=["processing","storage_pending","wait"].includes(videoState);
+  const locked=busy||videoBusy||$("videoPilot").hidden;
+  $("videoStart").disabled=locked||videoState!=="ready"||!$("videoConsent").checked;
+  $("videoConsent").disabled=$("videoPrompt").disabled=locked||videoState!=="ready";
+  $("videoCheck").hidden=!checking;$("videoCheck").disabled=locked||!checking||Date.now()<videoWaitUntil;
+  $("videoLoad").hidden=videoState!=="succeeded";$("videoLoad").disabled=locked||videoState!=="succeeded"||!!videoUrl;
+  $("videoStatus").textContent=videoMessages[videoState]||"";
+}
+function clearVideo(){
+  if(videoUrl)URL.revokeObjectURL(videoUrl);
+  videoUrl="";videoState="";videoBusy=false;videoWaitUntil=0;
+  $("videoPilot").hidden=true;$("videoPilot").open=false;$("videoConsent").checked=false;$("videoPrompt").value="";
+  $("videoResult").pause?.();$("videoResult").removeAttribute?.("src");$("videoDownload").removeAttribute?.("href");
+  $("videoResult").hidden=$("videoDownload").hidden=true;renderVideo();
+}
+$("videoConsent").onchange=renderVideo;
+async function sendVideo(action){
+  if(busy||videoBusy||$("videoPilot").hidden)return;
+  const prompt=$("videoPrompt").value.trim();
+  if(action==="start"&&(videoState!=="ready"||!$("videoConsent").checked||prompt.length<3||prompt.length>1000))return;
+  if(action==="check"&&(!["processing","storage_pending","wait"].includes(videoState)||Date.now()<videoWaitUntil))return;
+  const own=revision;
+  videoBusy=true;if(action==="start"){$("videoConsent").checked=false;videoState="unknown_start";}
+  renderVideo();
+  try{
+    const {data}=await client.auth.getSession();if(own!==revision||!data.session)return;
+    const response=await fetch("/api/v1/owner-video-test",{method:"POST",headers:{Authorization:"Bearer "+data.session.access_token,"Content-Type":"application/json"},body:JSON.stringify(action==="start"?{action,prompt,confirmApiCost:true}:{action}),cache:"no-store"});
+    const result=await response.json();if(own!==revision)return;
+    if(Object.hasOwn(videoMessages,result.state))videoState=result.state;
+    if(["processing","storage_pending","wait"].includes(videoState)){
+      videoWaitUntil=Date.now()+60000;
+      setTimeout(()=>{if(own===revision)renderVideo();},60100);
+    }
+  }catch{/* keep unknown/processing state locked from new requests */}
+  finally{if(own===revision){videoBusy=false;renderVideo();}}
+}
+$("videoForm").onsubmit=event=>{event.preventDefault();return sendVideo("start");};
+$("videoCheck").onclick=()=>sendVideo("check");
+$("videoLoad").onclick=async()=>{
+  if(busy||videoBusy||videoUrl||videoState!=="succeeded"||$("videoPilot").hidden)return;
+  const own=revision;videoBusy=true;renderVideo();
+  try{
+    const {data}=await client.auth.getSession();if(own!==revision||!data.session)return;
+    const response=await fetch("/api/v1/owner-video-file",{headers:{Authorization:"Bearer "+data.session.access_token},cache:"no-store"});
+    if(!response.ok||response.headers.get("content-type")!=="video/mp4"||Number(response.headers.get("content-length"))>20*1024*1024)throw Error();
+    const blob=await response.blob();if(own!==revision)return;
+    if(blob.size>20*1024*1024||blob.size<12)throw Error();
+    videoUrl=URL.createObjectURL(blob);$("videoResult").src=$("videoDownload").href=videoUrl;
+    $("videoResult").hidden=$("videoDownload").hidden=false;
+  }catch{if(own===revision)$("videoStatus").textContent="Не вдалося відкрити файл. Спробуй знову.";}
+  finally{if(own===revision){videoBusy=false;renderVideo();if(!videoUrl)$("videoStatus").textContent="Не вдалося відкрити файл. Спробуй знову.";}}
+};
 const mediaMessages={ready:"Готово до тесту.",processing:"Тест прийнято. Не повторюй. Онови сторінку для перевірки статусу.",succeeded:"Успішно: файл записано, прочитано й видалено.",failed:"Тест не пройшов. Контрольний файл видалено. Потрібна перевірка.",cleanup_required:"Не вдалося підтвердити видалення контрольного файлу. Потрібна перевірка у Cloudflare.",unavailable:"Сховище недоступне.",disabled:"Тест вимкнено."};
 function renderMedia(){
   $("mediaSend").disabled=busy||mediaBusy||mediaState!=="ready"||!$("mediaConsent").checked||$("mediaPilot").hidden;
@@ -138,6 +193,7 @@ function renderImage(){
 function clearCredits(){
   clearImage();
   clearMedia();
+  clearVideo();
   $("creditPilot").hidden=true;
   $("creditPilot").open=false;
   $("creditResult").textContent=$("creditPrompt").value="";
@@ -199,7 +255,7 @@ function showMode(next){
   $("submit").textContent=t[reset?"send":next];
   $("forgot").hidden=reset;$("returnLogin").hidden=!reset;
 }
-function lock(value){busy=value;document.querySelectorAll("button").forEach(b=>b.disabled=value||(b.id==="pilotSend"&&exhausted));renderImage();renderMedia();}
+function lock(value){busy=value;document.querySelectorAll("button").forEach(b=>b.disabled=value||(b.id==="pilotSend"&&exhausted));renderImage();renderMedia();renderVideo();}
 function errorKey(error,fallback="error"){
   if(error?.status===429||["over_email_send_rate_limit","over_request_rate_limit"].includes(error?.code))return "rate";
   if(error?.code==="email_not_confirmed")return "confirm";
@@ -244,6 +300,9 @@ async function showSession(session){
       $("creditPilot").hidden=profile.ownerCreditTest!==true;
       if(Object.hasOwn(mediaMessages,profile.mediaProbe)){
         mediaState=profile.mediaProbe;$("mediaPilot").hidden=false;renderMedia();
+      }
+      if(Object.hasOwn(videoMessages,profile.videoPilot)){
+        videoState=profile.videoPilot;$("videoPilot").hidden=false;renderVideo();
       }
       if(profile.textPreview===true){
         imageStates=profile.imagePilot||{};

@@ -6,11 +6,11 @@
 <meta name="theme-color" content="#080b14">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0; style-src 'self'; connect-src 'self' https://motjgrcobujzfhjbfgkg.supabase.co; img-src 'self' data: blob:; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0; style-src 'self'; connect-src 'self' https://motjgrcobujzfhjbfgkg.supabase.co; img-src 'self' data: blob:; media-src blob:; base-uri 'none'; form-action 'self'">
 <title>КРЕАТОР UA — Особистий кабінет</title>
-<link rel="stylesheet" href="/account.css?v=14">
+<link rel="stylesheet" href="/account.css?v=15">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
-<script defer src="/account.js?v=14"></script>
+<script defer src="/account.js?v=15"></script>
 </head>
 <body>
 <header><a class="brand" href="/"><span class="logo">✦</span> КРЕАТОР <span>UA</span></a><a href="/" data-i="back">На головну</a></header>
@@ -52,6 +52,20 @@
 <label><span><input type="checkbox" id="mediaConsent"> Погоджуюсь на цей контрольний тест сховища.</span></label>
 <button type="submit" id="mediaSend" class="primary" disabled>Перевірити сховище</button>
 <div id="mediaStatus" role="status" aria-live="polite"></div>
+</form>
+</details>
+<details id="videoPilot" lang="uk" hidden>
+<summary>AI-відео · Приватний тест Runway</summary>
+<form id="videoForm">
+<small>Gen-4.5 · вертикальне відео · 5 секунд. Орієнтовна плата за один запит — $0.60 з балансу Runway. Не списує кредити сайту.</small>
+<label>Опис відео<textarea id="videoPrompt" minlength="3" maxlength="1000" rows="4" placeholder="Гірський пейзаж на світанку, плавний рух камери" required></textarea></label>
+<label><span><input id="videoConsent" type="checkbox"> Погоджуюсь передати опис до Runway та витратити 60 кредитів Runway на один запит.</span></label>
+<button type="submit" class="primary" id="videoStart" disabled>Створити відео</button>
+<button type="button" class="link" id="videoCheck" hidden disabled>Перевірити стан</button>
+<button type="button" class="link" id="videoLoad" hidden disabled>Відкрити готове відео</button>
+<video id="videoResult" controls playsinline hidden></video>
+<a id="videoDownload" class="primary" download="kreator-ua.mp4" hidden>Завантажити MP4</a>
+<div id="videoStatus" role="status" aria-live="polite"></div>
 </form>
 </details>
 <details id="creditPilot" lang="uk" hidden>
