@@ -5,7 +5,7 @@ import {runInNewContext} from 'node:vm';
 const source=readFileSync(new URL('../../public/studio.js',import.meta.url),'utf8');
 const html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8');
 const node=()=>({children:[],replaceChildren(){this.children=[]},append(x){this.children.push(x)},addEventListener(){},scrollIntoView(){},click(){}});
-async function openStudio(authenticated,owner,remaining=1,photoRemaining=0){
+async function openStudio(authenticated,owner,remaining=1,photoRemaining=0,initialSignIn=false){
  const elements=Object.fromEntries([...html.matchAll(/ id="([^"]+)"/g)].map(m=>[m[1],node()]));
  const $=id=>elements[id];
  $('privateTools').hidden=true;
@@ -14,7 +14,7 @@ async function openStudio(authenticated,owner,remaining=1,photoRemaining=0){
  const session=authenticated?{user:{id:"auth"},access_token:"mock"}:null;
  const storage=new Map();
  const requests=[],scopes=[],works=[];
- const auth={onAuthStateChange(fn){this.change=fn},getSession:async()=>({data:{session}})};
+ const auth={onAuthStateChange(fn){this.change=fn},getSession:async()=>{if(initialSignIn)auth.change("SIGNED_IN",session);return {data:{session}}}};
  const context={window:{creatorLibrary:{setScope:s=>scopes.push(s),setResult:w=>works.push(w)},creatorCapture:photoRemaining?{
    hasPhoto:()=>true,lock(){},clear(){},
    selection:()=>$("sendPhoto").checked?{photo:"mock",photoConsent:true}:{blocked:"Підтвердь фото"}
@@ -70,4 +70,10 @@ test("photo test stays available at zero text attempts and waits for consent",as
  assert.equal(requests[0].photoConsent,true);
  assert.equal($("aiRun").disabled,true);
  assert.equal($("aiRun").textContent,"Спроб для фото не залишилося");
+});
+
+test("startup SIGNED_IN event does not lock library awaiting account verification",async()=>{
+ const {scopes,$}=await openStudio(true,true,1,0,true);
+ assert.equal(scopes.at(-1),"owner");
+ assert.equal($("privateTools").hidden,false);
 });

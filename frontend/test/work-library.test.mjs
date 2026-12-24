@@ -43,8 +43,7 @@ test('explicit save, deduplication, restore after refresh, deletion with confirm
 });
 test('guest and account collections stay separate; logout clears visible result',()=>{
   const {nodes,lib,result,storage}=open();
-  result();assert.equal(nodes.saveWork.disabled,true);
-  nodes.saveWork.onclick();assert.equal(storage.size,0);
+  assert.equal(nodes.saveWork.disabled,true);
   lib.setScope('guest');result('guest sample');nodes.saveWork.onclick();
   lib.setScope('one');assert.equal(nodes.output.textContent,'placeholder');
   result('account sample');nodes.saveWork.onclick();
@@ -66,10 +65,10 @@ test('bounded collection never silently evicts; storage failures or stale output
   lib.setScope('owner');result('stale');nodes.output.textContent='other';nodes.saveWork.onclick();
   assert.equal(entries(storage,'account:owner').length,0);
   result('blocked');block(true);nodes.saveWork.onclick();
-  assert.match(nodes.workLibraryStatus.textContent,/Не вдалося/);
+  assert.match(nodes.workLibraryStatus.textContent,/Сховище недоступне/);
   block(false);assert.equal(entries(storage,'account:owner').length,0);
   storage.set('creator-ua:works:v1:account:owner','bad');
-  lib.setScope('owner');assert.equal(nodes.saveWork.disabled,true);
+  lib.setScope('owner');assert.equal(nodes.saveWork.disabled,false);
   result('should not replace');nodes.saveWork.onclick();
   assert.equal(storage.get('creator-ua:works:v1:account:owner'),'bad');
 });
@@ -80,4 +79,49 @@ test('six languages present local-only notice',()=>{
     assert.ok(nodes.workLibraryTitle.textContent.startsWith(title));
     assert.ok(nodes.workLibraryHint.textContent.length>50);
   }
+});
+
+test('demo save works while account is unresolved; guest draft stays accessible after account resolves',()=>{
+  const {nodes,lib,result,storage}=open();
+  result('first draft');
+  assert.equal(nodes.saveWork.disabled,false);
+  nodes.saveWork.onclick();
+  assert.equal(entries(storage,'guest')[0].text,'first draft');
+  assert.match(nodes.workLibraryStatus.textContent,/гостьові роботи/);
+  lib.setScope('owner');
+  assert.equal(nodes.workLibraryTitle.textContent,'Мої роботи · 1/30');
+  assert.equal(nodes.workLibrarySwitch.hidden,false);
+  nodes.workLibrarySwitch.onclick();
+  assert.equal(nodes.workLibraryTitle.textContent,'Мої роботи · 0/30');
+  result('private AI text','private','ai');
+  nodes.saveWork.onclick();
+  assert.equal(entries(storage,'account:owner')[0].text,'private AI text');
+  assert.equal(entries(storage,'guest').length,1);
+  nodes.workLibrarySwitch.onclick();
+  assert.equal(nodes.output.textContent,'placeholder');
+  assert.equal(nodes.workLibraryTitle.textContent,'Мої роботи · 1/30');
+});
+test('pending account cannot send AI result to guest; older storage API failure remains visible',()=>{
+  const {nodes,result,storage,lib,block}=open();
+  result('private result','private','ai');
+  nodes.saveWork.onclick();
+  assert.equal(storage.size,0);
+  assert.match(nodes.workLibraryStatus.textContent,/увійди/);
+  result('local demo');
+  block(true);nodes.saveWork.onclick();
+  assert.match(nodes.workLibraryStatus.textContent,/Сховище недоступне/);
+  assert.equal(nodes.saveWork.disabled,false);
+  block(false);nodes.saveWork.onclick();
+  assert.equal(entries(storage,'guest')[0].text,'local demo');
+  lib.setScope('owner');
+});
+
+test('guest works can be opened after reload even before account verification completes',()=>{
+  const storage=new Map();
+  const first=open(storage);first.result('saved demo');first.nodes.saveWork.onclick();
+  const second=open(storage);
+  assert.equal(second.nodes.workLibrarySwitch.hidden,false);
+  second.nodes.workLibrarySwitch.onclick();
+  assert.equal(second.nodes.workLibraryTitle.textContent,'Мої роботи · 1/30');
+  assert.equal(second.nodes.workLibraryList.children[0].children[2].textContent,'saved demo');
 });

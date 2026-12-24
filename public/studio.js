@@ -23,7 +23,7 @@
     es:["Analizar foto con IA","No quedan intentos de foto","Añade una foto para la prueba aparte.","No quedan intentos"]
   };
   const key="creator:recent";
-  let items=[],owner="",subject="",left=0,busy=false,version=0,showingAI=false;
+  let items=[],owner="",subject="",left=0,busy=false,version=0,showingAI=false,sessionChecked=false;
   function show(text,entry={}){
     hasResult=true;
     showingAI=true;
@@ -81,11 +81,12 @@
   }
   client.auth.onAuthStateChange((event,session)=>{
     if(event==="SIGNED_OUT"){reset();library?.setScope("guest");}
-    else if((subject&&session?.user?.id!==subject)||(!subject&&session?.user?.id&&event!=="INITIAL_SESSION"))reset();
+    else if((subject&&session?.user?.id!==subject)||(!subject&&sessionChecked&&session?.user?.id&&event!=="INITIAL_SESSION"))reset();
   });
   const epoch=version;
   const {data:{session}}=await client.auth.getSession();
   if(epoch!==version)return;
+  sessionChecked=true;
   if(!session){library?.setScope("guest");return;}
   subject=session.user.id;
   const response=await fetch("/api/v1/me",{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});

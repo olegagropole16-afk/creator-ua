@@ -11,7 +11,16 @@
     fr:["Mes créations","Enregistrer dans mes créations","Jusqu’à 30 créations textuelles, uniquement dans ce navigateur, séparées par compte et invité. Évitez les contenus privés sur un appareil partagé. Effacer les données du navigateur supprime les créations.","Aucune création. Créez puis enregistrez un brouillon.","Ouvrir","Supprimer","Création enregistrée.","Déjà enregistrée.","Limite de 30 créations. Supprimez-en une ou téléchargez le fichier.","Stockage indisponible. Téléchargez le fichier .txt.","Supprimer cette création du navigateur ?","Création supprimée.","Création ouverte.","Démo","Texte IA","Attendez la vérification du compte ou actualisez la page.","Sans titre"]
   };
   const l=()=>copy[currentLang()]||copy.en;
-  let scope=null,result=null,items=[],available=false;
+  const scopeCopy={
+    uk:["Гостьові роботи на пристрої","Роботи акаунта","Відкрити гостя","Відкрити акаунт","Демочернетку можна зберегти локально без підтвердження акаунта.","Збережено у гостьові роботи цього браузера.","Для збереження AI-тексту онови сторінку та увійди.","Сховище недоступне. Відкрий сайт у Safari або завантаж .txt."],
+    en:["Guest works on device","Account works","Open guest works","Open account works","Demo drafts can be saved locally without account verification.","Saved in this browser's guest works.","Refresh and sign in to save AI text.","Storage unavailable. Open in Safari or download .txt."],
+    pl:["Prace gościa na urządzeniu","Prace konta","Otwórz prace gościa","Otwórz prace konta","Szkice demo można zapisać lokalnie bez weryfikacji konta.","Zapisano w pracach gościa.","Odśwież stronę i zaloguj się, aby zapisać tekst AI.","Otwórz stronę w Safari lub pobierz .txt."],
+    es:["Trabajos locales de invitado","Trabajos de la cuenta","Abrir invitado","Abrir cuenta","Puedes guardar borradores de demo sin verificar la cuenta.","Guardado en trabajos de invitado.","Actualiza e inicia sesión para guardar texto IA.","Abre en Safari o descarga .txt."],
+    de:["Gastwerke auf dem Gerät","Kontowerke","Gastwerke öffnen","Kontowerke öffnen","Demoentwürfe können ohne Kontoprüfung lokal gespeichert werden.","In Gastwerken gespeichert.","Aktualisiere die Seite und melde dich an, um KI-Text zu speichern.","In Safari öffnen oder .txt herunterladen."],
+    fr:["Créations invité sur l’appareil","Créations du compte","Ouvrir invité","Ouvrir compte","Les brouillons démo sont enregistrables sans vérifier le compte.","Enregistré dans les créations invité.","Actualisez et connectez-vous pour enregistrer le texte IA.","Ouvrez dans Safari ou téléchargez .txt."]
+  };
+  const sc=()=>scopeCopy[currentLang()]||scopeCopy.en;
+  let scope=null,accountScope=null,result=null,items=[],available=false,fallbackChosen=false;
   const key=()=>keyPrefix+(scope==="guest"?"guest":"account:"+scope);
   const validResult=x=>x&&typeof x.text==="string"&&x.text.trim()&&x.text.length<=30000&&typeof x.prompt==="string"&&x.prompt.length<=4000&&modes.includes(x.mode)&&["demo","ai"].includes(x.kind);
   const validEntry=x=>validResult(x)&&typeof x.id==="string"&&x.id.length<=100&&Number.isSafeInteger(x.date)&&x.date>0&&x.date<8640000000000000;
@@ -26,14 +35,19 @@
   }
   function status(message){$("workLibraryStatus").textContent=message||"";}
   function button(label,handler){const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=handler;return b;}
+  function canSave(){return !!(result&&hasResult&&$("output").textContent===result.text);}
+  function updateSave(){ $("saveWork").disabled=!canSave(); }
   function render(){
     const w=l();$("saveWork").textContent=w[1];$("workLibraryHint").textContent=w[2];
     $("workLibraryList").replaceChildren();
     available=false;items=[];
-    if(scope===null){$("workLibraryTitle").textContent=w[0];$("saveWork").disabled=true;status(w[15]);return;}
-    try{items=read();available=true;}catch{status(w[9]);}
+    $("workLibrarySwitch").hidden=scope!==null&&!accountScope;
+    $("workLibrarySwitch").textContent=scope==="guest"?sc()[3]:sc()[2];
+    updateSave();
+    if(scope===null){$("workLibraryTitle").textContent=w[0];status(sc()[4]);return;}
+    try{items=read();available=true;}catch{status(sc()[7]);}
     $("workLibraryTitle").textContent=w[0]+" · "+items.length+"/"+limit;
-    $("saveWork").disabled=!available||!result||!hasResult||$("output").textContent!==result.text;
+    $("workLibraryHint").textContent=(scope==="guest"?sc()[0]:sc()[1])+". "+w[2];
     if(!available)return;
     if(!items.length){const p=document.createElement("p");p.textContent=w[3];$("workLibraryList").append(p);}
     const own=scope;
@@ -51,36 +65,45 @@
   }
   function setResult(value){
     result=validResult(value)?{text:value.text,prompt:value.prompt,mode:value.mode,kind:value.kind}:null;
-    $("saveWork").disabled=!available||!result||!hasResult||$("output").textContent!==result.text;
+    if(result?.kind==="ai"&&accountScope&&scope!==accountScope){scope=accountScope;fallbackChosen=false;status("");render();}
+    updateSave();
+  }
+  function clearOutput(){
+    result=null;hasResult=false;$("prompt").value="";$("output").textContent=localeText[currentLang()].output;$("statusline").textContent="";
   }
   function setScope(next){
     if(next!==null&&(typeof next!=="string"||!/^[A-Za-z0-9_-]{1,80}$/.test(next)))next=null;
+    if(next===null){accountScope=null;fallbackChosen=false;if(scope!==null||result?.kind==="ai")clearOutput();scope=null;$("workLibrary").open=false;status("");render();return;}
+    accountScope=next==="guest"?null:next;
+    if(accountScope&&scope==="guest"&&fallbackChosen){render();return;}
     if(next!==scope){
-      if(scope!==null){
-        result=null;hasResult=false;$("prompt").value="";$("output").textContent=localeText[currentLang()].output;
-        $("statusline").textContent="";$("workLibrary").open=false;
-      }
+      // A demo made while the account is loading remains editable. Never carry an AI result to another account.
+      if(result?.kind==="ai"||scope!==null)clearOutput();
       scope=next;status("");
     }
     render();
   }
   function save(){
-    if(scope===null||!result||!hasResult||$("output").textContent!==result.text)return;
+    if(!canSave())return;
     $("workLibrary").open=true;
+    if(result.kind==="ai"&&(!accountScope||scope!==accountScope)){status(sc()[6]);return;}
+    if(scope===null){scope="guest";fallbackChosen=true;}
     try{
       const all=read();
       if(all.some(x=>x.text===result.text&&x.prompt===result.prompt&&x.mode===result.mode&&x.kind===result.kind)){status(l()[7]);return;}
       if(all.length>=limit){status(l()[8]);return;}
-      const entry={id:crypto.randomUUID(),date:Date.now(),...result};
+      const id=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
+      const entry={id,date:Date.now(),...result};
       const encoded=JSON.stringify([entry,...all]);
       if(encoded.length>1200000){status(l()[8]);return;}
       localStorage.setItem(key(),encoded);
-      render();status(l()[6]);
-    }catch{status(l()[9]);}
+      render();status(fallbackChosen?sc()[5]:l()[6]);
+    }catch{render();status(sc()[7]);}
   }
   function open(id){
     try{
       const item=read().find(x=>x.id===id);if(!item){render();return;}
+      if(item.kind==="ai"&&scope==="guest"){status(sc()[6]);return;}
       document.querySelector('[data-mode="'+item.mode+'"]')?.click();
       $("prompt").value=item.prompt;hasResult=true;$("output").textContent=item.text;
       setResult(item);$("statusline").textContent=l()[12];$("output").scrollIntoView?.({block:"nearest"});
@@ -95,6 +118,13 @@
     }catch{status(l()[9]);}
   }
   $("saveWork").onclick=save;
+  $("workLibrarySwitch").onclick=()=>{
+    if(scope===null){scope="guest";fallbackChosen=true;status("");render();return;}
+    if(!accountScope)return;
+    if(scope===accountScope&&result?.kind==="ai")clearOutput();
+    scope=scope==="guest"?accountScope:"guest";
+    fallbackChosen=scope==="guest";status("");render();
+  };
   $("lang").addEventListener("change",()=>{status("");render();});
   window.addEventListener("storage",event=>{if(scope!==null&&(event.key===null||event.key===key()))render();});
   window.creatorLibrary={setScope,setResult};

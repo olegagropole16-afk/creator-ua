@@ -138,7 +138,7 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 <details><summary id="aiSummary"></summary><div id="aiList"></div><button type="button" id="aiForget"></button></details>
 </div>
 <div class="output" id="output" role="status" aria-live="polite">Тут з'явиться результат демо-генерації. Реальні AI-моделі підключимо на наступному етапі.</div>
-<div class="outputtools"><button type="button" id="copyoutput">Копіювати результат</button><button type="button" id="saveWork" disabled>Зберегти в мої роботи</button><button type="button" id="downloadoutput">Зберегти .txt</button><button type="button" hidden id="shareResult">Поділитися</button><button type="button" id="clearoutput">Очистити</button></div><div class="statusline" id="statusline" aria-live="polite"></div><details id="workLibrary"><summary id="workLibraryTitle">Мої роботи</summary><small id="workLibraryHint"></small><div id="workLibraryStatus" role="status" aria-live="polite"></div><div id="workLibraryList"></div></details><div class="notice">Демо-версія інтерфейсу: результат створюється локальним шаблоном, зовнішні AI-моделі та облік кредитів ще не підключені.</div>
+<div class="outputtools"><button type="button" id="copyoutput">Копіювати результат</button><button type="button" id="saveWork" disabled>Зберегти в мої роботи</button><button type="button" id="downloadoutput">Зберегти .txt</button><button type="button" hidden id="shareResult">Поділитися</button><button type="button" id="clearoutput">Очистити</button></div><div class="statusline" id="statusline" aria-live="polite"></div><details id="workLibrary"><summary id="workLibraryTitle">Мої роботи</summary><small id="workLibraryHint"></small><div id="workLibraryStatus" role="status" aria-live="polite"></div><div class="outputtools"><button id="workLibrarySwitch" type="button" hidden></button></div><div id="workLibraryList"></div></details><div class="notice">Демо-версія інтерфейсу: результат створюється локальним шаблоном, зовнішні AI-моделі та облік кредитів ще не підключені.</div>
 </div></div></section>
 <section class="wrap section" id="plans">
 <div class="secthead"><div><h2>Магазин кредитів</h2><p>Разові пакети без підписки. Ціни в доларах США попередні. Оплата вимкнена.</p></div></div>
@@ -435,8 +435,8 @@ langSelect.addEventListener("change",()=>{const next=langSelect.value;applyLocal
 applyLocale(savedLang);
 
 </script>
+<script defer src="/work-library.js?v=2"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 <script defer src="/capture.js?v=7"></script>
-<script defer src="/work-library.js?v=1"></script>
-<script defer src="/studio.js?v=9"></script>
+<script defer src="/studio.js?v=10"></script>
 </body></html>
