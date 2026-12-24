@@ -1,7 +1,8 @@
 // Owner-only text preview. Demo controls never call the provider.
 (async()=>{
   const library=window.creatorLibrary;
-  if(!window.supabase?.createClient){library?.setScope("guest");return;}
+  const setScope=id=>{library?.setScope(id);window.creatorBrand?.setScope(id);};
+  if(!window.supabase?.createClient){setScope("guest");return;}
   const client=window.supabase.createClient("https://motjgrcobujzfhjbfgkg.supabase.co","sb_publishable_yvS_0a2LKo7MTWI9Qqa6XA_ZpQkqjRv",{
     auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}
   });
@@ -67,7 +68,7 @@
     if(!hasResult)$("output").textContent="…";
   }
   function reset(){
-    library?.setScope(null);
+    setScope(null);
     window.creatorCapture?.clear();
     version++;
     owner=subject="";
@@ -80,20 +81,20 @@
     try{sessionStorage.removeItem(key);}catch{}
   }
   client.auth.onAuthStateChange((event,session)=>{
-    if(event==="SIGNED_OUT"){reset();library?.setScope("guest");}
+    if(event==="SIGNED_OUT"){reset();setScope("guest");}
     else if((subject&&session?.user?.id!==subject)||(!subject&&sessionChecked&&session?.user?.id&&event!=="INITIAL_SESSION"))reset();
   });
   const epoch=version;
   const {data:{session}}=await client.auth.getSession();
   if(epoch!==version)return;
   sessionChecked=true;
-  if(!session){library?.setScope("guest");return;}
+  if(!session){setScope("guest");return;}
   subject=session.user.id;
   const response=await fetch("/api/v1/me",{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});
   if(!response.ok)return;
   const profile=await response.json();
   if(epoch!==version)return;
-  library?.setScope(typeof profile.user?.id==="string"?profile.user.id:null);
+  setScope(typeof profile.user?.id==="string"?profile.user.id:null);
   if(profile.worksCloudTest===true&&typeof profile.user?.id==="string"){
     library?.setCloudAccess?.(profile.user.id,async(path,body)=>{
       const {data:{session:current}}=await client.auth.getSession();

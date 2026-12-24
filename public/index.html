@@ -78,6 +78,19 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 #packDialog [hidden]{display:none}
 @media(max-width:1040px){#plans .plans{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:710px){#plans .plans{grid-template-columns:1fr;gap:10px}#plans .plan{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 10px}#plans .price{grid-area:1/2/3/3;font-size:25px;margin:0;text-align:right}#plans .unit{margin:0}#plans .btn{padding:12px}#plans .plan .btn{grid-column:2;min-width:100px}}
+
+#brandProfile{margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:15px;background:var(--panel2)}
+#brandProfile summary{cursor:pointer;font-weight:650}
+#brandProfile p{font-size:13px;color:var(--muted);margin:8px 0}
+.brandFields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.brandFields label{display:grid;gap:4px;min-width:0;font-size:13px;color:var(--muted)}
+#brandProfile input{width:100%;min-width:0;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);padding:10px;font:inherit;font-size:16px}
+.brandActions{display:flex;gap:8px;flex-wrap:wrap}
+.brandActions button{border:1px solid var(--line);border-radius:9px;padding:9px 12px;background:var(--panel);color:var(--text);font:inherit;cursor:pointer}
+.brandActions button:first-child{background:#263c60}
+.brandActions button:disabled{opacity:.48;cursor:default}
+#brandStatus{min-height:1em;margin-top:8px;font-size:13px;color:var(--blue)}
+@media(max-width:480px){.brandFields{grid-template-columns:1fr}.brandActions button{flex:1 1 auto}}
 </style>
 </head>
 <body>
@@ -112,6 +125,18 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 <div class="studio"><aside class="side"><strong>✦ WORKSPACE</strong>
 <button class="active" data-mode="text">✍️ Тексти</button><button data-mode="social">📱 Соцмережі</button><button data-mode="idea">💡 Ідеї</button><button data-mode="image">🎨 Фото</button><button data-mode="video">🎬 Відео</button><button data-mode="music">🎵 Музика</button></aside>
 <div class="work"><h3 id="tooltitle">AI Генератор текстів</h3><p id="tooldesc">Опиши, що хочеш створити, — отримай стартовий варіант.</p>
+<details id="brandProfile" hidden>
+<summary id="brandTitle">Мій бренд</summary>
+<p id="brandNotice">Додай відкриту інформацію про бізнес або блог. Профіль зберігається лише в цьому браузері; не вводь секретні дані.</p>
+<div class="brandFields">
+<label><span id="brandNameLabel">Назва</span><input id="brandName" maxlength="100" type="text" autocomplete="off"></label>
+<label><span id="brandOfferLabel">Що пропонуєш</span><input id="brandOffer" maxlength="240" type="text" autocomplete="off"></label>
+<label><span id="brandAudienceLabel">Для кого</span><input id="brandAudience" maxlength="200" type="text" autocomplete="off"></label>
+<label><span id="brandVoiceLabel">Стиль спілкування</span><input id="brandVoice" maxlength="160" type="text" autocomplete="off"></label>
+</div>
+<div class="brandActions"><button type="button" id="brandInsert">Додати до завдання</button><button type="button" id="brandSave" disabled>Зберегти профіль</button><button type="button" id="brandClear" disabled>Видалити профіль</button></div>
+<div id="brandStatus" role="status" aria-live="polite"></div>
+</details>
 <label class="fieldlabel" for="prompt">ТВОЄ ЗАВДАННЯ</label><div class="quick"><button type="button" data-example="post">Пост для соцмереж</button><button type="button" data-example="video">Сценарій Reels</button><button type="button" data-example="song">Ідея пісні</button><button type="button" data-example="ad">Реклама бізнесу</button></div><textarea id="prompt" maxlength="4000" placeholder="Наприклад: Напиши рекламний пост для кав'ярні з теплою атмосферою..."></textarea>
 <div class="capture" id="capture" hidden>
 <div class="captureRow">
@@ -673,6 +698,7 @@ applyLocale(savedLang);
 </script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 <script defer src="/capture.js?v=7"></script>
-<script defer src="/studio.js?v=11"></script>
+<script src="/brand-profile.js?v=1"></script>
+<script defer src="/studio.js?v=12"></script>
 </body></html>
 
