@@ -120,7 +120,7 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 @media(max-width:480px){#musicPrep .musicFields{grid-template-columns:1fr}}
 #genreTools{margin-top:12px}
 #genreTools[hidden],#genreTools [hidden]{display:none}
-#genreTools button{border:1px solid var(--line);border-radius:10px;padding:11px 14px;background:var(--panel2);color:var(--text);font:inherit;cursor:pointer}
+#ownStyle button,#genreTools button{border:1px solid var(--line);border-radius:10px;padding:11px 14px;background:var(--panel2);color:var(--text);font:inherit;cursor:pointer}
 #genrePanel{padding:14px;border-radius:15px;background:var(--panel2);border:1px solid var(--line)}
 #genrePanel label{display:grid;gap:5px;font-size:13px;color:var(--muted)}
 #genrePanel select,#genrePanel textarea{width:100%;min-width:0;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);padding:10px;font:inherit;font-size:16px}
@@ -209,6 +209,16 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 <label id="musicVoiceRow"><span id="musicVoiceLabel">Вокал</span><select id="musicVoice"><option value="">Автоматично</option><option value="female">Жіночий</option><option value="male">Чоловічий</option></select></label>
 </div>
 <label id="musicLyricsRow"><span id="musicLyricsLabel">Власні слова пісні (необов'язково для чернетки)</span><textarea id="musicLyrics" maxlength="5000" placeholder="Встав власний текст або текст, на який маєш права."></textarea></label>
+<div id="ownStyle" hidden>
+<button type="button" id="ownSuggest"></button>
+<div id="ownSuggestion" hidden>
+<label><span id="ownLabel"></span><select id="ownChoice"></select></label>
+<p id="ownHint"></p>
+<label><span id="ownDescription"></span><textarea readonly id="ownPrompt" rows="5"></textarea></label>
+<button type="button" id="ownCopy"></button>
+<p id="ownStatus" role="status"></p>
+</div>
+</div>
 <p id="musicHint">У полі завдання вище опиши жанр і настрій (до 1024 символів).</p>
 <p id="musicTransferStatus" hidden role="status" aria-live="polite"></p>
 <details id="myTracks" hidden>
@@ -818,7 +828,7 @@ window.addEventListener("hashchange",openInstallHelp);openInstallHelp();
 <script src="/brand-profile.js?v=1"></script>
 <script src="/content-templates.js?v=1"></script>
 <script src="/music-prep.js?v=3"></script>
-<script src="/music-style.js?v=2"></script>
+<script src="/music-style.js?v=3"></script>
 <script defer src="/my-tracks.js?v=2"></script>
 <script defer src="/studio.js?v=13"></script>
 </body></html>

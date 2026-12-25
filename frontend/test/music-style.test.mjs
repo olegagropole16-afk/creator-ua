@@ -7,8 +7,9 @@ const html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8
 function open(language='uk'){
  const nodes=Object.fromEntries([...html.matchAll(/ id="([^"]+)"/g)].map(m=>[m[1],{value:'',textContent:'',addEventListener(event,fn){this[event]=fn},focus(){this.focused=true},select(){this.selected=true}}]));
  nodes.genreChoice.options=['rap','pop','ballad','rock','house','techno','folk','rnb'].map(value=>({value}));
+ nodes.ownChoice.options=[];nodes.ownChoice.append=option=>nodes.ownChoice.options.push(option);
  const clipboard=[], window={};let blocked=false;
- const context={window,$:id=>nodes[id],hasResult:false,currentLang:()=>language,navigator:{clipboard:{async writeText(value){if(blocked)throw Error("unavailable");clipboard.push(value)}}}};
+ const context={window,document:{createElement:()=>({})},$:id=>nodes[id],hasResult:false,currentLang:()=>language,navigator:{clipboard:{async writeText(value){if(blocked)throw Error("unavailable");clipboard.push(value)}}}};
  vm.runInNewContext(source,context);
  function result(text,prompt='',mode='text',kind='ai'){
   context.hasResult=true;nodes.output.textContent=text;window.creatorGenre.setResult({text,prompt,mode,kind});
@@ -64,7 +65,7 @@ test('six localizations, no network or persistent storage and hooked to live res
  assert.doesNotMatch(source,/\bfetch\s*\(|XMLHttpRequest|new Audio\s*\(|localStorage|sessionStorage|innerHTML/);
  assert.match(html,/window\.creatorGenre\?\.setResult\(result\)/);
  assert.match(html,/window\.creatorGenre\?\.setResult\(null\)/);
- assert.match(html,/src="\/music-style.js\?v=2"/);
+ assert.match(html,/src="\/music-style.js\?v=3"/);
 });
 
 test('transfer targets real short lyric text only; demo, prose and excessive text use style only',()=>{
@@ -87,4 +88,26 @@ test('transfer targets real short lyric text only; demo, prose and excessive tex
  const before=transfers.length;
  nodes.output.textContent='stale';nodes.genreTransfer.click();assert.equal(transfers.length,before);
  clear();nodes.genreTransfer.click();assert.equal(transfers.length,before);
+});
+
+test('own lyrics offer a style without a result and copy only the style',async()=>{
+ const {nodes:n,clipboard}=open();
+ n.musicType.value='song';n.musicLyrics.value='Я кохаю тебе, серце чекає';n.musicLyrics.input();
+ assert.equal(n.ownStyle.hidden,false);
+ n.ownSuggest.click();assert.equal(n.ownChoice.value,'ballad');
+ assert.equal(n.ownChoice.options.length,8);
+ n.ownChoice.value='rap';n.ownChoice.change();await n.ownCopy.click();
+ assert.match(clipboard[0],/hip-hop/);assert.doesNotMatch(clipboard[0],/кохаю/);
+ assert.equal(n.prompt.value,'');assert.equal(n.musicLyrics.value,'Я кохаю тебе, серце чекає');
+ n.musicLyrics.value='інший текст';n.musicLyrics.input();
+ assert.equal(n.ownSuggestion.hidden,true);assert.equal(n.ownPrompt.value,'');
+ n.musicType.value='instrumental';n.musicType.change();assert.equal(n.ownStyle.hidden,true);
+});
+test('local suggestion ignores previous instrumental result and offers manual copy',async()=>{
+ const {nodes:n,result,block,clear}=open();
+ result('Instrumental','instrumental');n.musicType.value='song';
+ n.musicLyrics.value='Техно';n.musicLyrics.input();n.ownSuggest.click();
+ assert.match(n.ownPrompt.value,/techno/);assert.doesNotMatch(n.ownPrompt.value,/no vocals/);
+ block();await n.ownCopy.click();assert.ok(n.ownPrompt.selected);
+ clear();assert.equal(n.ownPrompt.value,'');
 });

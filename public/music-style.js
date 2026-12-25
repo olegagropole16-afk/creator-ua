@@ -70,8 +70,8 @@
     }
     return best;
   }
-  function styleFor(key){
-    return styles[key]+(instrumentalOnly?" Instrumental only, no vocals.":" "+vocals[key]+" Vocals in the language of the supplied lyrics; clear pronunciation.");
+  function styleFor(key,noVoice=instrumentalOnly){
+    return styles[key]+(noVoice?" Instrumental only, no vocals.":" "+vocals[key]+" Vocals in the language of the supplied lyrics; clear pronunciation.");
   }
   function transferableLyrics(){
     // Only actual AI text with a lyric signal. Never import a demo template or music-brief metadata as lyrics.
@@ -92,6 +92,7 @@
     $("genreStatus").textContent=message===null?"":c[message];
   }
   function setResult(value){
+    if(!value&&own?.append){suggestedFor=null;syncDraft();$("ownStyle").hidden=true;}
     version++;message=null;opened=false;
     result= value&&readyModes.has(value.mode)&&typeof value.text==="string"&&value.text.trim()&&value.text.length<=30000&&typeof value.prompt==="string"?{text:value.text,prompt:value.prompt,mode:value.mode,kind:value.kind}:null;
     suggestion=result?infer(result):null;
@@ -113,8 +114,57 @@
   $("genreTransfer").addEventListener("click",()=>{
     if(!isCurrent()||!opened||!Object.hasOwn(styles,choice.value))return;
     window.creatorMusic?.fromStyle({style:styleFor(choice.value),lyrics:transferableLyrics(),instrumental:instrumentalOnly,sourcePrompt:result.prompt});
+    if(own?.append)syncDraft();
   });
   $("lang").addEventListener("change",render);
+  // Keep the local draft independent of the last generated result.
+  const lyrics=$("musicLyrics"),own=$("ownChoice"),description=$("ownPrompt");
+  let suggestedFor=null,revision=0;
+  function syncDraft(){
+    const c=words(),text=lyrics.value.trim();
+    const enabled=$("musicType").value==="song"&&text.length>0&&text.length<=5000;
+    if(!enabled||text!==suggestedFor)suggestedFor=null;
+    revision++;
+    $("ownStyle").hidden=!enabled;
+    $("ownSuggestion").hidden=!suggestedFor;
+    $("ownSuggest").hidden=!!suggestedFor;
+    $("ownSuggest").textContent=c[0];
+    $("ownLabel").textContent=c[1];$("ownHint").textContent=c[2];
+    $("ownDescription").textContent=c[3];$("ownCopy").textContent=c[4];
+    $("ownStatus").textContent="";
+    description.value=suggestedFor&&Object.hasOwn(styles,own.value)?styleFor(own.value,false):"";
+    Array.from(own.options||[]).forEach((option,i)=>option.textContent=c[7][i]);
+  }
+  if(own?.append){
+    for(const key of keys){
+      const option=document.createElement("option");option.value=key;own.append(option);
+    }
+    $("ownSuggest").addEventListener("click",()=>{
+      suggestedFor=lyrics.value.trim();
+      own.value=infer({text:suggestedFor});
+      syncDraft();
+      own.focus();
+    });
+    $("ownCopy").addEventListener("click",async()=>{
+      syncDraft();
+      if(!description.value)return;
+      const current=revision;
+      try{
+        await navigator.clipboard.writeText(description.value);
+        if(current===revision)$("ownStatus").textContent=words()[5];
+      }catch{
+        if(current!==revision)return;
+        $("ownStatus").textContent=words()[6];description.focus();description.select();
+      }
+    });
+    lyrics.addEventListener("input",syncDraft);
+    own.addEventListener("change",syncDraft);
+    $("musicType").addEventListener("change",syncDraft);
+    $("lang").addEventListener("change",syncDraft);
+
+    $("clearoutput")?.addEventListener("click",syncDraft);
+    syncDraft();
+  }
   window.creatorGenre={setResult};
   render();
 })();
