@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 const read=ext=>readFileSync(new URL('../../public/account.'+ext,import.meta.url),'utf8');
-async function open(owner,imagePilot={generate:'disabled',edit:'disabled'},mediaProbe,videoPilot){
+async function open(owner,imagePilot={generate:'disabled',edit:'disabled'},mediaProbe,videoPilot,probeReply){
   const els=Object.fromEntries([...read('html').matchAll(/ id="([^"]+)"/g)].map(m=>[m[1],{classList:{toggle(){}},setAttribute(){}}]));
   let callback;
   const timers=[],requests=[],posted=[];
@@ -12,7 +12,7 @@ async function open(owner,imagePilot={generate:'disabled',edit:'disabled'},media
     document:{documentElement:{},getElementById:id=>els[id],querySelectorAll:()=>[]},
     navigator:{language:"uk"},location:{origin:'https://example.org',hash:''},URLSearchParams,
     setTimeout:fn=>timers.push(fn),window:{supabase:{createClient:()=>({auth})}},
-    fetch:async (url,options)=>{requests.push(url);if(url==="/api/v1/owner-image-test"){posted.push(JSON.parse(options.body));return Response.json({state:"succeeded",image:"/9j/test"});}if(url==="/api/v1/owner-media-test"){posted.push(options);return Response.json({state:"succeeded"});}if(url==="/api/v1/owner-video-test"){posted.push(JSON.parse(options.body));return Response.json({state:"processing"},{status:202});}return Response.json({user:{id:"mine"},credits:7,textPreview:owner,remaining:0,imagePilot,mediaProbe,videoPilot})}
+    fetch:async (url,options)=>{requests.push(url);if(url==="/api/v1/owner-image-test"){posted.push(JSON.parse(options.body));return Response.json({state:"succeeded",image:"/9j/test"});}if(url==="/api/v1/owner-media-test"){posted.push(options);if(probeReply)return probeReply();return Response.json({state:"succeeded"});}if(url==="/api/v1/owner-video-test"){posted.push(JSON.parse(options.body));return Response.json({state:"processing"},{status:202});}return Response.json({user:{id:"mine"},credits:7,textPreview:owner,remaining:0,imagePilot,mediaProbe,videoPilot})}
   });
   await new Promise(resolve=>setImmediate(resolve));
   return {els,requests,posted,finish:()=>timers.shift()(),logout:()=>callback('SIGNED_OUT')};
@@ -97,4 +97,27 @@ test("private video starts only on explicit consent when enabled, never twice, n
   await e.videoCheck.onclick();assert.equal(posted.length,1);
   logout();assert.equal(e.videoPilot.hidden,true);
   const other=await open(false);assert.equal(other.els.videoPilot.hidden,true);
+});
+
+test("media status is never optimistic and refresh never sends another probe",async()=>{
+ for(const [reply,expected] of [
+  [()=>{throw Error('offline')},/не підтвердив/],
+  [()=>Response.json({error:'unknown'},{status:500}),/не підтвердив/],
+  [()=>Response.json({state:'invalid'},{status:400}),/відхилив/],
+  [()=>Response.json({state:'processing'},{status:202}),/Запис про тест є/],
+  [()=>Response.json({error:'auth'},{status:401}),/Увійди/]
+ ]){
+  const {els:e,posted,requests}=await open(true,undefined,'ready',undefined,reply);
+  e.mediaConsent.checked=true;
+  const pending=e.mediaForm.onsubmit({preventDefault(){}});
+  assert.match(e.mediaStatus.textContent,/Надсилаємо/);
+  await pending;
+  assert.match(e.mediaStatus.textContent,expected);
+  assert.equal(e.mediaSend.disabled,true);
+  await e.mediaRefresh.onclick();
+  assert.equal(requests.at(-1),'/api/v1/me');
+  assert.equal(posted.length,1);
+  assert.match(e.mediaStatus.textContent,/Запису про запуск немає/);
+  assert.equal(e.mediaSend.disabled,true);
+ }
 });

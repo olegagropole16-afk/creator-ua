@@ -142,8 +142,9 @@ $("videoLoad").onclick=async()=>{
   }catch{if(own===revision)$("videoStatus").textContent="Не вдалося відкрити файл. Спробуй знову.";}
   finally{if(own===revision){videoBusy=false;renderVideo();if(!videoUrl)$("videoStatus").textContent="Не вдалося відкрити файл. Спробуй знову.";}}
 };
-const mediaMessages={ready:"Готово до тесту.",processing:"Тест прийнято. Не повторюй. Онови сторінку для перевірки статусу.",succeeded:"Успішно: файл записано, прочитано й видалено.",failed:"Тест не пройшов. Контрольний файл видалено. Потрібна перевірка.",cleanup_required:"Не вдалося підтвердити видалення контрольного файлу. Потрібна перевірка у Cloudflare.",unavailable:"Сховище недоступне.",disabled:"Тест вимкнено."};
+const mediaMessages={ready:"Запису про запуск немає. Сховище підключено.",sending:"Надсилаємо запит…",checking:"Перевіряємо статус…",unknown:"Сервер не підтвердив результат. Онови статус без повторного запуску.",auth:"Сесія завершилась. Увійди знову.",invalid:"Сервер відхилив запит. Тест не запущено.",processing:"Запис про тест є. Результат ще не підтверджено. Онови статус.",succeeded:"Успішно: файл записано, прочитано й видалено.",failed:"Тест не пройшов. Контрольний файл видалено. Потрібна перевірка.",cleanup_required:"Не вдалося підтвердити видалення контрольного файлу. Потрібна перевірка у Cloudflare.",unavailable:"Сховище недоступне.",disabled:"Тест вимкнено."};
 function renderMedia(){
+  $("mediaRefresh").disabled=busy||mediaBusy||$("mediaPilot").hidden;
   $("mediaSend").disabled=busy||mediaBusy||mediaState!=="ready"||!$("mediaConsent").checked||$("mediaPilot").hidden;
   $("mediaConsent").disabled=mediaState!=="ready"||mediaBusy;
   $("mediaStatus").textContent=mediaMessages[mediaState]||"";
@@ -154,21 +155,42 @@ function clearMedia(){
   renderMedia();
 }
 $("mediaConsent").onchange=renderMedia;
-$("mediaForm").onsubmit=async event=>{
+$("mediaRefresh").onclick=()=>checkStorage(false);
+$("mediaForm").onsubmit=event=>{
   event.preventDefault();
-  if(busy||mediaBusy||mediaState!=="ready"||$("mediaPilot").hidden||!$("mediaConsent").checked)return;
+  if(mediaState!=="ready"||!$("mediaConsent").checked)return;
+  return checkStorage(true);
+};
+async function checkStorage(start){
+  if(busy||mediaBusy||$("mediaPilot").hidden)return;
   const own=revision;
-  mediaBusy=true;mediaState="processing";$("mediaConsent").checked=false;renderMedia();
+  mediaBusy=true;mediaState=start?"sending":"checking";$("mediaConsent").checked=false;renderMedia();
   try{
     const {data}=await client.auth.getSession();
-    if(own!==revision||!data.session)return;
-    const response=await fetch("/api/v1/owner-media-test",{method:"POST",headers:{Authorization:"Bearer "+data.session.access_token,"Idempotency-Key":"owner-media-test-v1"},cache:"no-store"});
+    if(own!==revision)return;
+    if(!data.session){mediaState="auth";return;}
+    const headers={Authorization:"Bearer "+data.session.access_token};
+    if(start)headers["Idempotency-Key"]="owner-media-test-v1";
+    const response=await fetch(start?"/api/v1/owner-media-test":"/api/v1/me",
+      {method:start?"POST":"GET",headers,cache:"no-store",redirect:"error"});
+    if(own!==revision)return;
+    if(response.status===401){mediaState="auth";return;}
     const result=await response.json();
     if(own!==revision)return;
-    mediaState=["succeeded","failed","cleanup_required","unavailable","disabled"].includes(result.state)?result.state:"processing";
-  }catch{/* Leave unknown state locked. */}
+    mediaState="unknown";
+    if(!start){
+      if(response.ok&&result.user?.id===$("accountId").textContent){
+        const state=result.mediaProbe??"disabled";
+        if(["ready","processing","succeeded","failed","cleanup_required","unavailable","disabled"].includes(state))mediaState=state;
+      }
+      return;
+    }
+    const allowed={200:["succeeded"],202:["processing"],400:["invalid"],403:["disabled"],
+      409:["processing","succeeded","failed","cleanup_required"],502:["failed","cleanup_required"],503:["unavailable"]};
+    if(allowed[response.status]?.includes(result.state))mediaState=result.state;
+  }catch{if(own===revision)mediaState="unknown";}
   finally{if(own===revision){mediaBusy=false;renderMedia();}}
-};
+}
 function clearImage(){
   imageSequence++;imagePhoto="";imageStates={};imagePending=imageBusy=false;
   $("imagePilot").hidden=true;$("imagePilot").open=false;

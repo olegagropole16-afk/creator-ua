@@ -215,6 +215,17 @@ async function requireUser(request, env) {
   return { user };
 }
 
+// Some runtimes represent an empty POST as a zero-byte stream.
+async function emptyProbeBody(request){
+  if(request.body===null)return true;
+  const reader=request.body.getReader();
+  try{
+    const {done}=await reader.read();
+    if(!done)await reader.cancel();
+    return done;
+  }finally{reader.releaseLock();}
+}
+
 async function handle(request, env) {
   const origin = allowedOrigin(request, env);
   if (origin === null) return json({ error: "Origin not allowed." }, 403, "null");
@@ -256,7 +267,7 @@ async function handle(request, env) {
     const auth=await requireUser(request,env);
     if(auth.error)return json({state:"auth"},auth.status,origin);
     if(!await mediaOwner(env,auth.user.id))return json({state:"disabled"},403,origin);
-    if(request.body!==null||request.headers.get("Idempotency-Key")!=="owner-media-test-v1")return json({state:"invalid"},400,origin);
+    if(request.headers.get("Idempotency-Key")!=="owner-media-test-v1"||!await emptyProbeBody(request))return json({state:"invalid"},400,origin);
     const result=await mediaProbe(env,auth.user.id);
     return json({state:result.state},result.status,origin);
   }

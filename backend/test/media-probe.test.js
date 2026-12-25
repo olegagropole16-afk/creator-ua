@@ -63,3 +63,12 @@ test('mismatched read and failed cleanup are never success',async()=>{
     assert.equal((await run()).status,409);assert.equal(operations.length,fault==='delete'?3:4);
   }
 });
+
+test('empty streamed POST can run the same one-shot probe',async()=>{
+ const {env,run,operations}=await fixture();
+ env.OWNER_MEDIA_TEST='one-shot-v1';
+ const response=await run('owner',undefined,new Uint8Array(0));
+ assert.equal(response.status,200);
+ assert.deepEqual(operations,['put','get','delete','head']);
+ assert.equal((await run()).status,409);
+});

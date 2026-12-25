@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="/account.css?v=16">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 <script defer src="/my-tracks.js?v=2"></script>
-<script defer src="/account.js?v=16"></script>
+<script defer src="/account.js?v=17"></script>
 </head>
 <body>
 <header><a class="brand" href="/"><span class="logo">✦</span> КРЕАТОР <span>UA</span></a><a href="/" data-i="back">На головну</a></header>
@@ -52,6 +52,7 @@
 <small>Одноразово записати, прочитати й видалити маленький технічний файл (27 байтів). Без Runway, OpenAI та списання кредитів сайту. Операції R2 враховуються в лімітах Cloudflare.</small>
 <label><span><input type="checkbox" id="mediaConsent"> Погоджуюсь на цей контрольний тест сховища.</span></label>
 <button type="submit" id="mediaSend" class="primary" disabled>Перевірити сховище</button>
+<button type="button" id="mediaRefresh" class="link">Оновити статус без запуску тесту</button>
 <div id="mediaStatus" role="status" aria-live="polite"></div>
 </form>
 </details>
