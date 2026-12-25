@@ -11,6 +11,8 @@ document.title="КРЕАТОР UA — "+t.heading;
 const showStatus=(key="",error=false)=>{$("status").textContent=t[key]||"";$("status").classList.toggle("error",error);};
 let mode="login", client, busy=false, recovering=false, revision=0;
 const redirectTo=location.origin+"/account";
+const soundLink=location.hash==="#audioCheck"||new URLSearchParams(location.search).get("sound")==="1";
+$("soundLogin").hidden=!soundLink;
 const initialHash=new URLSearchParams(location.hash.slice(1));
 const callbackError=initialHash.has("error")||initialHash.has("error_description");
 const [historyTitle,emptyHistory,historyError,...entryNames]={
@@ -157,6 +159,7 @@ function renderMedia(){
 }
 let audioUrl=null,audioBusy=false;
 function clearAudio(){
+  $("soundHelp").hidden=true;
   if(audioUrl){
     const player=$("audioPlayer");
     player.pause();player.removeAttribute("src");player.load();URL.revokeObjectURL(audioUrl);
@@ -390,6 +393,14 @@ async function showSession(session){
           $("mediaPilot").open=true;
           $("mediaPilot").scrollIntoView?.({block:"center"});
         }
+      }
+      if(soundLink){
+        const unavailable=$("audioCheck").hidden;
+        $("soundHelp").hidden=!unavailable;
+        if(unavailable)$("soundHelp").textContent=!storageStatus?
+          "Перевірка звуку доступна лише в акаунті власника. Перевір, з якою поштою ти увійшов.":
+          "Перевірка звуку поки недоступна. Статус R2 — "+mediaMessages[storageStatus];
+        $(unavailable?"soundHelp":"audioCheck").scrollIntoView?.({block:"center"});
       }
       if(Object.hasOwn(videoMessages,profile.videoPilot)){
         videoState=profile.videoPilot;$("videoPilot").hidden=false;renderVideo();

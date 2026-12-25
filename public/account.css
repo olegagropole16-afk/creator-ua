@@ -56,3 +56,4 @@
 #trackList a{color:var(--blue)}
 
 #audioPlayer{width:100%;max-width:100%}#audioStart{margin-top:12px}#audioStatus{line-height:1.5}
+#audioCheck,#soundHelp,#soundLogin{margin:12px 0;padding:16px;border-radius:16px;border:1px solid var(--blue);background:#131e33;scroll-margin-top:18px}#audioCheck h3{margin:0 0 10px}#audioCheck small{color:var(--muted);line-height:1.5}#audioStatus:empty{display:none}
