@@ -68,6 +68,7 @@
     if(!hasResult)$("output").textContent="…";
   }
   function reset(){
+    window.creatorTracks?.reset();
     setScope(null);
     window.creatorCapture?.clear();
     version++;
@@ -95,6 +96,15 @@
   const profile=await response.json();
   if(epoch!==version)return;
   setScope(typeof profile.user?.id==="string"?profile.user.id:null);
+  if(typeof profile.user?.id==="string"){
+    const connectTracks=()=>{if(epoch===version)window.creatorTracks?.connect(currentLang(),profile.user.id,async()=>{
+      const {data:{session:current}}=await client.auth.getSession();
+      if(epoch!==version||!current||current.user.id!==subject)throw Error("session");
+      return current.access_token;
+    });};
+    connectTracks();
+    $("lang").addEventListener("change",connectTracks);
+  }
   if(profile.worksCloudTest===true&&typeof profile.user?.id==="string"){
     library?.setCloudAccess?.(profile.user.id,async(path,body)=>{
       const {data:{session:current}}=await client.auth.getSession();

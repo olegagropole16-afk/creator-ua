@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-test('tracks load on demand and are discarded on account change',async()=>{
+for(const supported of [true,false])test('private tracks and native file sharing, supported='+supported,async()=>{
   const nodes={},revoked=[];
   function node(tag){
     return {tag,children:[],get firstChild(){return this.children[0]},
@@ -18,8 +18,10 @@ test('tracks load on demand and are discarded on account change',async()=>{
     if(calls>2)return new Promise(resolve=>{release=resolve});
     return Response.json({userId:'a',tracks:[{id:'song',created:'now',formats:[{bytes:3,format:'mp3'}]}]});
   };
+  const shares=[];
+  const navigator={canShare:()=>supported,share:async data=>shares.push(data)};
   vm.runInNewContext(readFileSync(new URL('../../public/my-tracks.js',import.meta.url),'utf8'),
-    {window,document,AbortController,fetch,URL:{createObjectURL:()=>'blob:test',revokeObjectURL:url=>revoked.push(url)}});
+    {window,document,navigator,File,AbortController,fetch,URL:{createObjectURL:()=>'blob:test',revokeObjectURL:url=>revoked.push(url)}});
   window.creatorTracks.connect('uk','a',async()=>'token');
   assert.equal(calls,0);
   nodes.myTracks.open=true;
@@ -29,7 +31,23 @@ test('tracks load on demand and are discarded on account change',async()=>{
   await card.children[1].firstChild.onclick();
   assert.equal(card.children[2].controls,true);
   assert.equal(card.children[3].download,'kreator-song.mp3');
+  assert.equal(shares.length,0);
+  const share=card.children[4];
+  if(supported){
+    assert.equal(share.textContent,'Поділитися');
+    await share.onclick();
+    assert.deepEqual(Object.keys(shares[0]),['files']);
+    assert.equal(shares[0].files[0].name,'kreator-song.mp3');
+    assert.equal(shares[0].files[0].size,3);
+    assert.equal(calls,2);
+    navigator.share=async()=>{throw new Error('unavailable')};
+    await share.onclick();
+    assert.match(nodes.tracksStatus.textContent,/Завантаж файл/);
+  }else assert.equal(share,undefined);
   window.creatorTracks.reset();
+  navigator.share=async()=>assert.fail('stale share');
+  await share?.onclick();
+  assert.equal(nodes.tracksStatus.textContent,'');
   assert.equal(card.children[2].paused,true);
   assert.deepEqual(revoked,['blob:test']);
   assert.equal(nodes.trackList.children.length,0);

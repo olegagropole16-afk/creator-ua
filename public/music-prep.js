@@ -23,6 +23,7 @@
   const textIds={musicTitle:0,musicNotice:1,musicTypeLabel:2,musicDurationLabel:5,musicVoiceLabel:8,musicLyricsLabel:11,musicHint:13};
   function render(){
     const w=c(),isMusic=mode==="music",instrumental=type.value==="instrumental";
+    if(!isMusic&&$("myTracks")?.open)$("myTracks").open=false;
     $("musicPrep").hidden=!isMusic;$("musicVoiceRow").hidden=instrumental;$("musicLyricsRow").hidden=instrumental;
     for(const [id,i] of Object.entries(textIds))$(id).textContent=w[i];
     [3,4].forEach((x,i)=>type.options[i].textContent=w[x]);

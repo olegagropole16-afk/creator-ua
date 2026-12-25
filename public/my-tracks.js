@@ -7,10 +7,39 @@
     de:['Meine Tracks','Liste aktualisieren','Wird geladen…','Hier erscheinen fertige Tracks.','Laden fehlgeschlagen. Erneut versuchen.','Öffnen','Herunterladen','Track'],
     fr:['Mes morceaux','Actualiser','Chargement…','Tes morceaux terminés apparaîtront ici.','Échec du chargement. Réessaie.','Ouvrir','Télécharger','Morceau']
   };
+  const shareLabels={
+    uk:['Поділитися','Завантаж файл і поділися ним із пристрою.'],
+    en:['Share','Download the file and share it from your device.'],
+    pl:['Udostępnij','Pobierz plik i udostępnij go z urządzenia.'],
+    es:['Compartir','Descarga el archivo y compártelo desde tu dispositivo.'],
+    de:['Teilen','Lade die Datei herunter und teile sie auf deinem Gerät.'],
+    fr:['Partager','Télécharge le fichier et partage-le depuis ton appareil.']
+  };
+  let shareButton=null;
+  function addShare(card,blob,active){
+    try{
+      if(!navigator.share||!navigator.canShare)return;
+      const file=new File([blob],link.download,{type:blob.type});
+      const data={files:[file]};
+      if(!navigator.canShare(data))return;
+      const labels=shareLabels[account.lang]||shareLabels.en;
+      const button=document.createElement('button');
+      button.type='button';button.textContent=labels[0];
+      button.onclick=async()=>{
+        if(!active()||button.disabled)return;
+        button.disabled=true;status.textContent='';
+        try{await navigator.share(data);}
+        catch(error){if(active()&&error?.name!=='AbortError')status.textContent=labels[1];}
+        finally{button.disabled=false;}
+      };
+      shareButton=button;card.append(button);
+    }catch{/* Download remains available on unsupported browsers. */}
+  }
   const el=id=>document.getElementById(id);
   const panel=el('myTracks'),list=el('trackList'),status=el('tracksStatus');
   let account=null,controller=null,player=null,link=null,src=null,w=labels.uk;
   function stop(){
+    if(shareButton){shareButton.remove();shareButton=null;}
     if(player){player.pause();player.removeAttribute('src');player.load();player.remove();player=null;}
     if(link){link.remove();link=null;}
     if(src){URL.revokeObjectURL(src);src=null;}
@@ -22,7 +51,7 @@
     cancel();account=null;list.replaceChildren();panel.open=false;panel.hidden=true;
   }
   function connect(lang,id,token){
-    reset();w=labels[lang]||labels.en;account={id,token};
+    reset();w=labels[lang]||labels.en;account={id,token,lang};
     el('tracksTitle').textContent=w[0];el('tracksRefresh').textContent=w[1];panel.hidden=false;
   }
   async function load(track,format,card){
@@ -50,7 +79,7 @@
       player=document.createElement('audio');player.controls=true;player.preload='metadata';player.src=src;
       player.setAttribute('aria-label',card.firstChild.textContent+' '+format.format.toUpperCase());
       link=document.createElement('a');link.href=src;link.download='kreator-'+track.id+'.'+format.format;
-      link.textContent=w[6]+' '+format.format.toUpperCase();card.append(player,link);
+      link.textContent=w[6]+' '+format.format.toUpperCase();card.append(player,link);addShare(card,blob,active);
       status.textContent='';player.scrollIntoView?.({block:'nearest'});
     }catch{if(active())status.textContent=w[4];}
   }

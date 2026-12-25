@@ -43,7 +43,7 @@ test('validation, incomplete song warning, no network or audio generation',()=>{
  nodes.musicDuration.value='600';assert.equal(api.prepare('pop').ok,false);
  assert.doesNotMatch(source,/\bfetch\s*\(|XMLHttpRequest|new Audio\s*\(|localStorage|sessionStorage/);
  assert.match(html,/window\.creatorMusic\.prepare\(p\)/);
- assert.match(html,/src="\/music-prep.js\?v=2"/);
+ assert.match(html,/src="\/music-prep.js\?v=3"/);
 });
 
 test('explicit transfer fills music fields without sending a request or replacing unsaved edits silently',()=>{

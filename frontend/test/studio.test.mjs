@@ -13,9 +13,9 @@ async function openStudio(authenticated,owner,remaining=1,photoRemaining=0,initi
  $('tone').selectedIndex=2;
  const session=authenticated?{user:{id:"auth"},access_token:"mock"}:null;
  const storage=new Map();
- const requests=[],scopes=[],works=[],cloud=[];
+ const tracks=[],requests=[],scopes=[],works=[],cloud=[];
  const auth={onAuthStateChange(fn){this.change=fn},getSession:async()=>{if(initialSignIn)auth.change("SIGNED_IN",session);return {data:{session}}}};
- const context={window:{creatorLibrary:{setScope:s=>scopes.push(s),setResult:w=>works.push(w),setCloudAccess:(uid,send)=>cloud.push({uid,send})},creatorCapture:photoRemaining?{
+ const context={window:{creatorTracks:{connect:(lang,id,token)=>tracks.push({lang,id,token}),reset:()=>tracks.push(null)},creatorLibrary:{setScope:s=>scopes.push(s),setResult:w=>works.push(w),setCloudAccess:(uid,send)=>cloud.push({uid,send})},creatorCapture:photoRemaining?{
    hasPhoto:()=>true,lock(){},clear(){},
    selection:()=>$("sendPhoto").checked?{photo:"mock",photoConsent:true}:{blocked:"Підтвердь фото"}
  }:undefined,supabase:{createClient:()=>({auth})}},document:{getElementById:$,querySelector:node,createElement:node},
@@ -28,7 +28,7 @@ async function openStudio(authenticated,owner,remaining=1,photoRemaining=0,initi
      return Response.json({text:"Тест",remaining:0,photoRemaining:0});
    }};
  await runInNewContext(source,context);
- return {$,requests,storage,auth,scopes,works,cloud};
+ return {$,requests,storage,auth,scopes,works,cloud,tracks};
 }
 test("demo visitors do not get a private button",async()=>{
  for(const signedIn of [false,true]){
@@ -91,4 +91,15 @@ test("cloud authorization is independent of AI attempts; requests use current ve
   auth.change("SIGNED_OUT",null);
   await assert.rejects(cloud[0].send("",null),/session/);
   assert.equal(requests.length,1);
+});
+test('studio tracks are tied to a verified account independently of text preview',async()=>{
+ assert.match(html,/id="musicPrep"[^>]*>[\s\S]*?id="myTracks" hidden/);
+ assert.ok(html.indexOf('/my-tracks.js')>=0&&html.indexOf('/my-tracks.js')<html.indexOf('/studio.js'));
+ assert.deepEqual((await openStudio(false,false)).tracks,[]);
+ const {tracks,auth}=await openStudio(true,false);
+ assert.equal(tracks[0].id,'owner');
+ assert.equal(await tracks[0].token(),'mock');
+ auth.change('SIGNED_OUT',null);
+ assert.equal(tracks.at(-1),null);
+ await assert.rejects(tracks[0].token(),/session/);
 });
