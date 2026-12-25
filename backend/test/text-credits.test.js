@@ -114,3 +114,93 @@ check("sandbox: distinct invoices add each plan once",async()=>{
   }
   assert.equal(balance(),2555);
 });
+
+import {processSandboxWebhook,sandboxWebhookLimits} from "../src/billing-webhook-sandbox.js";
+
+const clock=1760000000;
+async function webhookSetup() {
+  const fixture=setup();
+  // Server-only invoice record; the signed callback cannot choose its owner or plan.
+  fixture.sql.exec(`CREATE TABLE sandbox_orders (invoice_id TEXT PRIMARY KEY,user_id TEXT NOT NULL,plan TEXT NOT NULL);
+    INSERT INTO sandbox_orders VALUES ('inv1','u','creator');
+    INSERT INTO users VALUES ('v','v-auth',NULL,'now');
+    INSERT INTO credit_accounts VALUES ('v',0,'now');
+    INSERT INTO sandbox_orders VALUES ('inv2','v','start');`);
+  const signingKey=await crypto.subtle.generateKey(
+    {name:"HMAC",hash:"SHA-256",length:256},false,["sign","verify"]);
+  const lookupOrder=async invoiceId=>fixture.sql.prepare(
+    "SELECT invoice_id invoiceId,user_id userId,plan FROM sandbox_orders WHERE invoice_id=?").get(invoiceId);
+  const signed=async (event=paid,timestamp=String(clock),bytes=null,key=signingKey)=>{
+    const rawBody=bytes??new TextEncoder().encode(JSON.stringify(event));
+    const prefix=new TextEncoder().encode(timestamp+".");
+    const message=new Uint8Array(prefix.length+rawBody.length);
+    message.set(prefix);message.set(rawBody,prefix.length);
+    const signature=Buffer.from(await crypto.subtle.sign("HMAC",key,message)).toString("hex");
+    return {db:fixture.db,rawBody,timestamp,signature,signingKey,lookupOrder,nowSeconds:clock};
+  };
+  const count=()=>fixture.sql.prepare("SELECT count(*) n FROM payment_events").get().n;
+  return {...fixture,signed,count,lookupOrder};
+}
+
+check("signed sandbox webhook credits server-side order once, never another account",async()=>{
+  const {signed,balance,count,sql}=await webhookSetup();
+  const first=await signed();
+  assert.equal(await processSandboxWebhook(first),"credited");
+  assert.equal(await processSandboxWebhook(first),"duplicate");
+  assert.equal(await processSandboxWebhook(await signed({...paid,id:"evt2"})),"duplicate");
+  assert.equal(await processSandboxWebhook(await signed({...paid,invoiceId:"inv2",amountMinor:499})),"duplicate");
+  assert.equal(balance(),255);
+  assert.equal(sql.prepare("SELECT balance FROM credit_accounts WHERE user_id='v'").get().balance,0);
+  assert.equal(await processSandboxWebhook(await signed({...paid,id:"evt3",invoiceId:"inv2",amountMinor:499})),"credited");
+  assert.equal(sql.prepare("SELECT balance FROM credit_accounts WHERE user_id='v'").get().balance,100);
+  assert.equal(count(),2);
+});
+
+check("sandbox webhook rejects tampered body, tampered timestamp, wrong key and missing signature before order lookup",async()=>{
+  const {signed,balance,count}=await webhookSetup();
+  const first=await signed();
+  const wrongKey=await crypto.subtle.generateKey({name:"HMAC",hash:"SHA-256",length:256},false,["sign","verify"]);
+  const other=await signed(paid,String(clock),null,wrongKey);
+  const changed=first.rawBody.slice();changed[changed.length-2]^=1;
+  let lookups=0;
+  for(const patch of [
+    {rawBody:changed},{timestamp:String(clock+1)},{signature:other.signature},
+    {signature:""},{signature:"a".repeat(63)},{signature:"z".repeat(64)}
+  ])await assert.rejects(processSandboxWebhook({...first,...patch,lookupOrder:async()=>{lookups++;}}),TypeError);
+  assert.equal(lookups,0);assert.equal(balance(),5);assert.equal(count(),0);
+});
+
+check("sandbox webhook rejects expired or future timestamps and oversized, malformed or invalid UTF-8 bodies",async()=>{
+  const {signed,balance,count}=await webhookSetup();
+  for(const timestamp of [String(clock-301),String(clock+301),"not-a-time","0"+clock]){
+    await assert.rejects(processSandboxWebhook(await signed(paid,timestamp)),TypeError);
+  }
+  for(const raw of [
+    new Uint8Array(),new Uint8Array(sandboxWebhookLimits.maxBytes+1),
+    new Uint8Array([0xff]),new TextEncoder().encode("{bad")
+  ]) await assert.rejects(processSandboxWebhook(await signed(paid,String(clock),raw)),TypeError);
+  assert.equal(balance(),5);assert.equal(count(),0);
+});
+
+check("sandbox webhook rejects signed unknown orders, invalid amount, pending status, currency or caller-specified owner",async()=>{
+  const {signed,balance,count}=await webhookSetup();
+  for(const patch of [
+    {invoiceId:"missing"},{amountMinor:1},{amountMinor:"999"},{amountMinor:999.5},
+    {status:"pending"},{currency:"EUR"},{userId:"v"},{plan:"business"},{id:""},{id:null}
+  ])await assert.rejects(processSandboxWebhook(await signed({...paid,...patch})),TypeError);
+  const first=await signed();
+  await assert.rejects(processSandboxWebhook({...first,lookupOrder:async()=>({...order,invoiceId:"inv2"})}),TypeError);
+  assert.equal(balance(),5);assert.equal(count(),0);
+});
+
+check("sandbox webhook rolls back receipt on ledger failure and accepts later retry only once",async()=>{
+  const {signed,balance,count,sql}=await webhookSetup();
+  const first=await signed();
+  sql.exec("CREATE TRIGGER reject_purchase BEFORE INSERT ON credit_ledger WHEN NEW.entry_type='purchase' BEGIN SELECT RAISE(ABORT,'purchase blocked'); END;");
+  await assert.rejects(processSandboxWebhook(first),/purchase blocked/);
+  assert.equal(balance(),5);assert.equal(count(),0);
+  sql.exec("DROP TRIGGER reject_purchase");
+  assert.equal(await processSandboxWebhook(first),"credited");
+  assert.equal(await processSandboxWebhook(first),"duplicate");
+  assert.equal(balance(),255);assert.equal(count(),1);
+});
