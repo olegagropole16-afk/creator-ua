@@ -86,3 +86,38 @@ test('owner sees read-only storage status with test off, no R2 operations',async
  assert.equal((await (await call('me')).json()).mediaReadOnly,'succeeded');
  assert.equal(operations.length,4);
 });
+
+import {calibrationWave} from '../src/audio-probe.js';
+for(const fault of ['none','corrupt','cleanup'])test('owner WAV check after confirmed probe: '+fault,async()=>{
+  const {env,call,run,db}=await fixture();
+  const check=(who='owner')=>call('owner-audio-check',who,{method:'POST',headers:{'Idempotency-Key':'private-audio-check-v1'}});
+  assert.equal((await check()).status,403);
+  env.OWNER_MEDIA_TEST='one-shot-v1';
+  await run();
+  env.OWNER_MEDIA_TEST='off';
+  assert.equal((await check('other')).status,403);
+  assert.equal((await call('owner-audio-check','owner',{method:'POST'})).status,400);
+  assert.equal((await (await call('me')).json()).audioCheck,'ready');
+  let writes=0,entry;
+  env.MEDIA={
+    async put(key,b,opts){
+      assert.match(key,/^_diagnostics\/[0-9a-f-]+\.wav$/);
+      writes++;
+      const copy=b.slice();
+      if(fault==='corrupt')copy[42]^=1;
+      return entry={size:b.length,httpMetadata:opts.httpMetadata,arrayBuffer:async()=>copy.buffer};
+    },
+    async get(){return entry}, async head(){return entry},
+    async delete(){if(fault!=='cleanup')entry=null}
+  };
+  const response=await check();
+  if(fault==='none'){
+    assert.equal(response.headers.get('Content-Type'),'audio/wav');
+    assert.deepEqual(new Uint8Array(await response.arrayBuffer()),calibrationWave());
+  }else assert.equal(response.status,502);
+  assert.equal((await check()).status,409);
+  assert.equal(writes,1);
+  assert.equal((await (await call('me')).json()).audioCheck,
+    fault==='none'?'succeeded':fault==='cleanup'?'cleanup_required':'failed');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM credit_ledger').get().n,0);
+});

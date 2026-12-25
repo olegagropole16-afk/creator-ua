@@ -155,7 +155,56 @@ function renderMedia(){
   $("mediaConsent").disabled=mediaState!=="ready"||mediaBusy;
   $("mediaStatus").textContent=mediaMessages[mediaState]||"";
 }
+let audioUrl=null,audioBusy=false;
+function clearAudio(){
+  if(audioUrl){
+    const player=$("audioPlayer");
+    player.pause();player.removeAttribute("src");player.load();URL.revokeObjectURL(audioUrl);
+  }
+  audioBusy=false;audioUrl=null;
+  $("audioPlayer").hidden=$("audioActions").hidden=$("audioCheck").hidden=true;
+  $("audioStatus").textContent="";
+}
+function displayAudio(state){
+  if(audioUrl||audioBusy)return;
+  const messages={ready:"",processing:"Перевірка триває. Онови статус без повторного запуску.",
+    succeeded:"Сервер перевірив WAV і видалив тимчасовий файл.",
+    failed:"Перевірка не вдалася. Тимчасового файлу в сховищі немає.",
+    cleanup_required:"Видалення WAV не підтверджено. Перевір R2.",
+    unknown:"Результат невідомий. Онови статус без повторного запуску."};
+  $("audioCheck").hidden=!Object.hasOwn(messages,state);
+  $("audioActions").hidden=state!=="ready";
+  $("audioStatus").textContent=messages[state]||"";
+}
+$("audioStart").onclick=async()=>{
+  if(audioBusy||$("audioCheck").hidden||$("audioActions").hidden||busy)return;
+  const own=revision;
+  audioBusy=true;$("audioActions").hidden=true;
+  $("audioStatus").textContent="Перевіряємо WAV у сховищі…";
+  try{
+    const {data}=await client.auth.getSession();
+    if(own!==revision||!data.session)throw Error();
+    const res=await fetch("/api/v1/owner-audio-check",{method:"POST",cache:"no-store",redirect:"error",
+      headers:{Authorization:"Bearer "+data.session.access_token,"Idempotency-Key":"private-audio-check-v1"}});
+    if(res.status!==200){
+      const result=await res.json();
+      if(own!==revision)return;
+      audioBusy=false;
+      displayAudio(["processing","failed","cleanup_required","succeeded"].includes(result.state)?result.state:"unknown");
+      return;
+    }
+    const blob=await res.blob();
+    if(own!==revision||blob.type!=="audio/wav"||blob.size!==32044)throw Error();
+    const player=$("audioPlayer");
+    audioUrl=URL.createObjectURL(blob);
+    player.onerror=()=>{if(own===revision&&audioUrl)$("audioStatus").textContent="Файл перевірено, але браузер не зміг його відтворити.";};
+    player.src=audioUrl;player.hidden=false;
+    $("audioStatus").textContent="WAV перевірено й видалено з R2. Натисни ▶, щоб почути сигнал.";
+  }catch{if(own===revision){audioBusy=false;displayAudio("unknown");}}
+  finally{if(own===revision)audioBusy=false;}
+};
 function clearMedia(){
+  clearAudio();
   mediaState="";mediaBusy=false;
   $("mediaPilot").hidden=true;$("mediaPilot").open=false;$("mediaConsent").checked=false;
   renderMedia();
@@ -186,6 +235,7 @@ async function checkStorage(start){
     mediaState="unknown";
     if(!start){
       if(response.ok&&result.user?.id===$("accountId").textContent){
+        displayAudio(result.audioCheck);
         const state=mediaStatusOf(result)??"disabled";
         mediaState=state;
       }
@@ -334,6 +384,7 @@ async function showSession(session){
       $("creditPilot").hidden=profile.ownerCreditTest!==true;
       const storageStatus=mediaStatusOf(profile);
       if(storageStatus){
+        displayAudio(profile.audioCheck);
         mediaState=storageStatus;$("mediaPilot").hidden=false;renderMedia();
         if(location.hash==="#mediaPilot"){
           $("mediaPilot").open=true;

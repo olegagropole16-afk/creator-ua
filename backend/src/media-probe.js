@@ -1,3 +1,4 @@
+import {audioStatus} from './audio-probe.js';
 // Owner-only, one-shot R2 diagnostic. No user files, no AI, no credit ledger.
 const probeKey = 'private-media-probe-v1';
 const payload = 'creator-ua-storage-check-v1';
@@ -56,6 +57,7 @@ export async function mediaProfile(env,uid){
   try{
     const state=await mediaProbeStatus(env,uid);
     if(enabled)return {mediaProbe:state};
-    return {mediaReadOnly:state==="ready"?"inactive":state};
+    const audioCheck=state==='succeeded'&&env.MEDIA?await audioStatus(env.DB,uid):undefined;
+    return {audioCheck,mediaReadOnly:state==="ready"?"inactive":state};
   }catch{return {mediaReadOnly:"unknown"};}
 }

@@ -3,16 +3,16 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 const read=ext=>readFileSync(new URL('../../public/account.'+ext,import.meta.url),'utf8');
-async function open(owner,imagePilot={generate:'disabled',edit:'disabled'},mediaProbe,videoPilot,probeReply,mediaReadOnly,hash=""){
+async function open(owner,imagePilot={generate:'disabled',edit:'disabled'},mediaProbe,videoPilot,probeReply,mediaReadOnly,hash="",audioCheck){
   const els=Object.fromEntries([...read('html').matchAll(/ id="([^"]+)"/g)].map(m=>[m[1],{classList:{toggle(){}},setAttribute(){}}]));
   let callback;
   const timers=[],requests=[],posted=[];
   const auth={onAuthStateChange(fn){callback=fn},getSession:async()=>({data:{session:{access_token:"mock"}}}),getUser:async()=>({data:{user:{}}})};
   runInNewContext(read('js'),{
     document:{documentElement:{},getElementById:id=>els[id],querySelectorAll:()=>[]},
-    navigator:{language:"uk"},location:{origin:'https://example.org',hash},URLSearchParams,
+    navigator:{language:"uk"},location:{origin:'https://example.org',hash},URLSearchParams,URL,
     setTimeout:fn=>timers.push(fn),window:{supabase:{createClient:()=>({auth})}},
-    fetch:async (url,options)=>{requests.push(url);if(url==="/api/v1/owner-image-test"){posted.push(JSON.parse(options.body));return Response.json({state:"succeeded",image:"/9j/test"});}if(url==="/api/v1/owner-media-test"){posted.push(options);if(probeReply)return probeReply();return Response.json({state:"succeeded"});}if(url==="/api/v1/owner-video-test"){posted.push(JSON.parse(options.body));return Response.json({state:"processing"},{status:202});}return Response.json({user:{id:"mine"},credits:7,textPreview:owner,remaining:0,imagePilot,mediaProbe,videoPilot,mediaReadOnly})}
+    fetch:async (url,options)=>{requests.push(url);if(url==="/api/v1/owner-audio-check")return new Response(new Uint8Array(32044),{headers:{"Content-Type":"audio/wav"}});if(url==="/api/v1/owner-image-test"){posted.push(JSON.parse(options.body));return Response.json({state:"succeeded",image:"/9j/test"});}if(url==="/api/v1/owner-media-test"){posted.push(options);if(probeReply)return probeReply();return Response.json({state:"succeeded"});}if(url==="/api/v1/owner-video-test"){posted.push(JSON.parse(options.body));return Response.json({state:"processing"},{status:202});}return Response.json({user:{id:"mine"},credits:7,textPreview:owner,remaining:0,imagePilot,mediaProbe,videoPilot,mediaReadOnly,audioCheck})}
   });
   await new Promise(resolve=>setImmediate(resolve));
   return {els,requests,posted,finish:()=>timers.shift()(),logout:()=>callback('SIGNED_OUT')};
@@ -131,4 +131,19 @@ test('direct storage link opens owner read-only status with no launch controls',
  await e.mediaRefresh.onclick();
  assert.equal(e.mediaActions.hidden,true);
  assert.equal(posted.length,0);
+});
+
+test('audio diagnostic only starts on click, no duplicate, clears player on logout',async()=>{
+ const {els:e,requests,logout}=await open(false,undefined,undefined,undefined,undefined,'succeeded','#mediaPilot','ready');
+ const count=()=>requests.filter(path=>path==='/api/v1/owner-audio-check').length;
+ assert.equal(count(),0);
+ assert.equal(e.audioActions.hidden,false);
+ Object.assign(e.audioPlayer,{pause(){},removeAttribute(){},load(){}});
+ await Promise.all([e.audioStart.onclick(),e.audioStart.onclick()]);
+ assert.equal(count(),1);
+ assert.equal(e.audioPlayer.hidden,false);
+ assert.match(e.audioPlayer.src,/^blob:/);
+ logout();
+ assert.equal(e.audioPlayer.hidden,true);
+ assert.equal(e.audioCheck.hidden,true);
 });

@@ -185,3 +185,33 @@ check('invalid original metadata, truncation and bad framing stay out of storage
  assert.equal(objects.size,0);
  assert.deepEqual(await musicLibrary(db,'u'),[]);
 });
+
+import {spawnSync} from 'node:child_process';
+import {calibrationWave} from '../src/audio-probe.js';
+import {trackFile} from '../src/track-file.js';
+check('real WAV and MP3 survive private library storage and decode',async t=>{
+ const wav=calibrationWave();
+ const encode=spawnSync('ffmpeg',['-v','error','-i','pipe:0','-b:a','96k','-f','mp3','pipe:1'],{input:wav});
+ if(encode.error?.code==='ENOENT')return t.skip('ffmpeg unavailable');
+ assert.equal(encode.status,0);
+ const {db,sql}=setup(),{MEDIA,objects}=storage(),files=new Map();
+ const put=MEDIA.put;
+ MEDIA.put=async(key,b,opts)=>{const result=await put(key,b,opts);if(result)files.set(key,b.slice());return result};
+ MEDIA.get=async key=>({...objects.get(key),body:files.get(key)});
+ const {jobId}=await startMusic(db,'u','real',1,brief,async()=>({id:'task'}));
+ const originals=fixtures().map((item,i)=>{
+   const bytes=i?wav:encode.stdout;
+   return {...item,size:bytes.length,read:async()=>bytes};
+ });
+ const result=await reconcileStoredMusic({DB:db,MEDIA},'u',jobId,async()=>({id:'task',status:'succeeded',originals}));
+ assert.equal(result.state,'succeeded');
+ const DB={prepare:q=>({bind:(...args)=>({first:()=>sql.prepare(q).get(...args)})})};
+ for(const f of originals){
+   const response=await trackFile({DB,MEDIA},'u',jobId,f.format);
+   const bytes=Buffer.from(await response.arrayBuffer());
+   assert.deepEqual(bytes,Buffer.from(await f.read()));
+   const decoded=spawnSync('ffmpeg',['-v','error','-i','pipe:0','-f','s16le','pipe:1'],{input:bytes});
+   assert.equal(decoded.status,0);
+   assert.ok(decoded.stdout.length>=32000&&decoded.stdout.some(n=>n!==0));
+ }
+});

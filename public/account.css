@@ -54,3 +54,5 @@
 #trackList .formats{display:flex;flex-wrap:wrap;gap:8px}
 #trackList button,#trackList a{font-size:14px;line-height:1.35;display:block;border:1px solid var(--line);padding:10px;border-radius:10px;background:#19253c;color:var(--text);width:auto;cursor:pointer}
 #trackList a{color:var(--blue)}
+
+#audioPlayer{width:100%;max-width:100%}#audioStart{margin-top:12px}#audioStatus{line-height:1.5}

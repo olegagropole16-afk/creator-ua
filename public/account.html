@@ -8,10 +8,10 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0; style-src 'self'; connect-src 'self' https://motjgrcobujzfhjbfgkg.supabase.co; img-src 'self' data: blob:; media-src blob:; base-uri 'none'; form-action 'self'">
 <title>КРЕАТОР UA — Особистий кабінет</title>
-<link rel="stylesheet" href="/account.css?v=16">
+<link rel="stylesheet" href="/account.css?v=17">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 <script defer src="/my-tracks.js?v=2"></script>
-<script defer src="/account.js?v=18"></script>
+<script defer src="/account.js?v=19"></script>
 </head>
 <body>
 <header><a class="brand" href="/"><span class="logo">✦</span> КРЕАТОР <span>UA</span></a><a href="/" data-i="back">На головну</a></header>
@@ -57,6 +57,15 @@
 <button type="button" id="mediaRefresh" class="link">Оновити статус без запуску тесту</button>
 <div id="mediaStatus" role="status" aria-live="polite"></div>
 </form>
+<section id="audioCheck" hidden>
+<h3>Перевірка звуку</h3>
+<div id="audioActions" hidden>
+<small>Один раз запишемо, прочитаємо й видалимо в R2 секундний сигнал WAV (32 КБ). Операції враховуються в лімітах Cloudflare. Без AI та списання кредитів.</small>
+<button id="audioStart" class="primary" type="button">Перевірити звук</button>
+</div>
+<p id="audioStatus" role="status"></p>
+<audio id="audioPlayer" aria-label="Тестовий сигнал" controls hidden></audio>
+</section>
 </details>
 <details id="videoPilot" lang="uk" hidden>
 <summary>AI-відео · Приватний тест Runway</summary>

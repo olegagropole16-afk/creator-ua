@@ -1,3 +1,4 @@
+import {runAudioCheck} from "./audio-probe.js";
 import {musicLibrary} from "./music-jobs.js";
 import {trackFile} from "./track-file.js";
 import {ownerWorksAllowed,savedWorks} from "./saved-works.js";
@@ -261,6 +262,16 @@ async function handle(request, env) {
     if(!["start","check"].includes(body?.action))return json({state:"invalid"},400,origin);
     const result=body.action==="start"?await startPilot(env,auth.user.id,body):await checkPilot(env,auth.user.id);
     return json({state:result.state},result.status,origin);
+  }
+  if(url.pathname==="/api/v1/owner-audio-check"&&request.method==="POST"){
+    if(request.headers.get("Idempotency-Key")!=="private-audio-check-v1"||!await emptyProbeBody(request))
+      return json({state:"invalid"},400,origin);
+    const auth=await requireUser(request,env);
+    if(auth.error)return json({state:"auth"},auth.status,origin);
+    const {audioCheck}=await mediaProfile(env,auth.user.id);
+    if(!audioCheck)return json({state:"disabled"},403,origin);
+    if(audioCheck!=="ready")return json({state:audioCheck},409,origin);
+    return runAudioCheck(env,auth.user.id);
   }
   if(url.pathname==="/api/v1/owner-media-test"&&request.method==="POST"){
     if(env.OWNER_MEDIA_TEST!=="one-shot-v1")return json({state:"disabled"},403,origin);
