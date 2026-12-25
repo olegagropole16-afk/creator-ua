@@ -100,6 +100,13 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 .brandActions button:disabled{opacity:.48;cursor:default}
 #brandStatus{min-height:1em;margin-top:8px;font-size:13px;color:var(--blue)}
 @media(max-width:480px){.brandFields{grid-template-columns:1fr}.brandActions button{flex:1 1 auto}}
+#localTrack{padding:14px;margin:14px 0;border:1px solid #405474;border-radius:16px;background:var(--panel2);min-width:0}
+#localTrack [hidden],#localTrack[hidden]{display:none}
+#localTrack button{cursor:pointer;color:var(--text);background:#192b45;border:1px solid #47628a;border-radius:12px;min-height:44px;padding:8px 14px;font:inherit}
+#localTrack button[aria-pressed=true]{background:#acd2ff;color:#101525}
+#localTrack p{font-size:14px;margin:8px 0 0;color:var(--muted);overflow-wrap:anywhere}
+#localTrack audio{display:block;width:100%;min-width:0;margin:12px 0}
+#localTrackActions{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between}
 #myTracks{margin:16px 0;padding:14px;border:1px solid var(--line);border-radius:16px;min-width:0}
 #tracksTitle{cursor:pointer;font-weight:700}
 #tracksStatus{font-size:14px;color:var(--muted);margin:8px 0}
@@ -165,6 +172,17 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 <div class="studio"><aside class="side"><strong>✦ WORKSPACE</strong>
 <button class="active" data-mode="text">✍️ Тексти</button><button data-mode="social">📱 Соцмережі</button><button data-mode="idea">💡 Ідеї</button><button data-mode="image">🎨 Фото</button><button data-mode="video">🎬 Відео</button><button data-mode="music">🎵 Музика</button></aside>
 <div class="work"><h3 id="tooltitle">AI Генератор текстів</h3><p id="tooldesc">Опиши, що хочеш створити, — отримай стартовий варіант.</p>
+<section id="localTrack" hidden aria-labelledby="pickTrack">
+<button type="button" id="pickTrack" aria-describedby="localTrackHint">Прослухати свій трек</button>
+<input type="file" id="trackFile" accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav" hidden>
+<p id="localTrackHint"></p>
+<p id="localTrackStatus" role="status"></p>
+<div id="localTrackPlayer"></div>
+<div id="localTrackActions" hidden>
+<button type="button" id="loopTrack" aria-pressed="false"></button>
+<button type="button" id="closeTrack"></button>
+</div>
+</section>
 <details id="contentTemplates" hidden>
 <summary id="templateTitle">Готові шаблони</summary>
 <label><span id="templateLabel">Твоя сфера</span><select id="templateCategory"><option value="general">Будь-який бізнес</option><option value="beauty">Салон краси та перукар</option><option value="food">Кафе та ресторани</option><option value="shop">Магазин</option><option value="services">Місцеві послуги</option><option value="creator">Блогер</option><option value="artist">Музикант та артист</option></select></label>
@@ -543,7 +561,7 @@ $("generate").addEventListener("click",()=>{
 document.querySelectorAll("[data-example]").forEach((b,i)=>b.addEventListener("click",()=>{$("prompt").value=extra[currentLang()].examples[i];$("prompt").focus();}));
 $("copyoutput").addEventListener("click",async()=>{if(!hasResult)return;const x=extra[currentLang()];try{await navigator.clipboard.writeText($("output").textContent);$("statusline").textContent=x.copied;}catch{$("statusline").textContent=x.copyError;}});
 $("downloadoutput").addEventListener("click",()=>{if(!hasResult)return;const blob=new Blob([$("output").textContent],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="creator-ua-result.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$("statusline").textContent=extra[currentLang()].downloaded;});
-$("clearoutput").addEventListener("click",()=>{window.creatorLibrary?.setResult(null);hasResult=false;$("prompt").value="";window.creatorMusic?.clear();$("output").textContent=localeText[currentLang()].output;$("statusline").textContent=extra[currentLang()].cleared;});
+$("clearoutput").addEventListener("click",()=>{window.creatorLibrary?.setResult(null);hasResult=false;$("prompt").value="";window.creatorMusic?.clear();window.creatorLocalTrack?.clear();$("output").textContent=localeText[currentLang()].output;$("statusline").textContent=extra[currentLang()].cleared;});
 
 const langSelect=document.getElementById("lang");
 let savedLang=(navigator.language||"uk").split("-")[0];try{savedLang=localStorage.getItem("creator-ua-language")||savedLang;}catch(e){}
@@ -640,7 +658,7 @@ window.addEventListener("hashchange",openInstallHelp);openInstallHelp();
     updateSave();
   }
   function clearOutput(){
-    result=null;window.creatorGenre?.setResult(null);window.creatorMusic?.clear();hasResult=false;$("prompt").value="";$("output").textContent=localeText[currentLang()].output;$("statusline").textContent="";
+    result=null;window.creatorGenre?.setResult(null);window.creatorMusic?.clear();window.creatorLocalTrack?.clear();hasResult=false;$("prompt").value="";$("output").textContent=localeText[currentLang()].output;$("statusline").textContent="";
   }
   function setScope(next){
     if(next!==null&&(typeof next!=="string"||!/^[A-Za-z0-9_-]{1,80}$/.test(next)))next=null;
@@ -828,6 +846,7 @@ window.addEventListener("hashchange",openInstallHelp);openInstallHelp();
 <script src="/brand-profile.js?v=1"></script>
 <script src="/content-templates.js?v=1"></script>
 <script src="/music-prep.js?v=3"></script>
+<script src="/local-track.js?v=1"></script>
 <script src="/music-style.js?v=3"></script>
 <script defer src="/my-tracks.js?v=2"></script>
 <script defer src="/studio.js?v=13"></script>
