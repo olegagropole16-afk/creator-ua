@@ -111,7 +111,11 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 #coverEditor input,#coverExport{width:100%;margin-top:6px}
 #coverEditor button{cursor:pointer}
 #coverEditor small{color:var(--muted)}
-#coverCanvas{width:100%;height:auto;display:block;border-radius:10px}
+#coverCanvas,#coverImage{width:100%;height:auto;display:block;border-radius:10px}
+#coverEditor #coverActions{display:grid;gap:8px;margin-top:8px}
+#coverEditor #coverActions[hidden]{display:none}
+#coverDownload{text-align:center;min-height:44px}
+#coverStatus{margin-top:6px;color:var(--blue);font-size:13px}
 #deviceTools{margin:14px 0;border:1px solid #405474;border-radius:16px;padding:12px;background:var(--panel2);min-width:0}
 #deviceTools[hidden],#deviceTools [hidden],#deviceTools audio[hidden],#deviceTools video[hidden]{display:none}
 #deviceTools .deviceRow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -222,7 +226,12 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 </div>
 <div>
 <canvas id="coverCanvas" width="1500" height="1500" role="img"></canvas>
+<img id="coverImage" hidden width="1500" height="1500" alt="">
 <button id="coverExport" type="button" class="btn"></button>
+<div id="coverActions" hidden>
+<button id="coverShare" type="button" class="btn" hidden></button>
+<a id="coverDownload" class="btn secondary" download="kreator-cover.jpg"></a>
+</div>
 </div>
 </div>
 <small id="coverHint"></small><div role="status" id="coverStatus"></div>
@@ -901,7 +910,7 @@ window.addEventListener("hashchange",openInstallHelp);openInstallHelp();
 <script src="/brand-profile.js?v=1"></script>
 <script src="/content-templates.js?v=1"></script>
 <script src="/music-prep.js?v=3"></script>
-<script src="/cover.js?v=1"></script>
+<script src="/cover.js?v=2"></script>
 <script src="/device-tools.js?v=1"></script>
 <script src="/local-track.js?v=1"></script>
 <script src="/music-style.js?v=3"></script>

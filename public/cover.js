@@ -7,10 +7,41 @@
     es:['Portada','Elegir foto','Sin foto','Título','Artista','Posición','Guardar JPG','La foto queda en tu dispositivo. Guarda antes de salir.','Elige una foto de hasta 15 MB. Prueba JPG o PNG.','No se pudo guardar. Inténtalo de nuevo.'],
     fr:['Pochette','Choisir une photo','Sans photo','Titre','Artiste','Position','Enregistrer JPG','La photo reste sur ton appareil. Sauvegarde avant de quitter.','Choisis une photo de 15 Mo maximum. Essaie JPG ou PNG.','Échec de l’enregistrement. Réessaie.']
   };
+  const exportLabels={
+    uk:['Готуємо JPG…','Поділитися / зберегти у Фото','Завантажити JPG','Готово! На iPhone натисни «Поділитися / зберегти у Фото» та вибери «Зберегти зображення» або утримуй зображення пальцем.','Готово! Утримуй зображення пальцем, щоб зберегти його, або завантаж JPG.','Не вдалося відкрити меню. Утримуй зображення пальцем або завантаж JPG.'],
+    en:['Preparing JPG…','Share / save to photos','Download JPG','Ready! On iPhone, tap Share / save to photos, then Save Image, or press and hold the image.','Ready! Press and hold the image to save it, or download the JPG.','Could not open sharing. Press and hold the image or download the JPG.'],
+    de:['JPG wird vorbereitet…','Teilen / in Fotos sichern','JPG herunterladen','Fertig! Auf dem iPhone Teilen und Bild sichern wählen oder das Bild gedrückt halten.','Fertig! Bild gedrückt halten oder JPG herunterladen.','Teilen fehlgeschlagen. Bild gedrückt halten oder JPG herunterladen.'],
+    pl:['Przygotowywanie JPG…','Udostępnij / zapisz w zdjęciach','Pobierz JPG','Gotowe! Na iPhonie wybierz udostępnianie i zapisz obraz lub przytrzymaj obraz.','Gotowe! Przytrzymaj obraz lub pobierz JPG.','Nie udało się udostępnić. Przytrzymaj obraz lub pobierz JPG.'],
+    es:['Preparando JPG…','Compartir / guardar en Fotos','Descargar JPG','¡Listo! En iPhone, comparte y elige Guardar imagen, o mantén pulsada la imagen.','¡Listo! Mantén pulsada la imagen o descarga el JPG.','No se pudo compartir. Mantén pulsada la imagen o descarga el JPG.'],
+    fr:['Préparation du JPG…','Partager / enregistrer dans Photos','Télécharger le JPG','Prêt ! Sur iPhone, partage puis enregistre l’image, ou appuie longuement sur l’image.','Prêt ! Appuie longuement sur l’image ou télécharge le JPG.','Partage impossible. Appuie longuement sur l’image ou télécharge le JPG.']
+  };
   const words=()=>labels[currentLang()]||labels.en;
+  const exportWords=()=>exportLabels[currentLang()]||exportLabels.en;
   const panel=$('coverEditor'),canvas=$('coverCanvas'),file=$('coverFile'),pan=$('coverPan');
   const title=$('coverSong'),artist=$('coverArtist'),status=$('coverStatus'),save=$('coverExport');
-  let photo=null,version=0,pending=false;
+  const preview=$('coverImage'),actions=$('coverActions'),download=$('coverDownload'),share=$('coverShare');
+  let photo=null,version=0,pending=false,exportVersion=0,encoding=false,exportUrl=null,exportFile=null;
+  function canShareFile(){
+    try{return !!(exportFile&&navigator.share&&navigator.canShare?.({files:[exportFile]}));}
+    catch{return false;}
+  }
+  function renderExport(){
+    const w=exportWords(),ready=!!exportUrl,canShare=canShareFile();
+    save.disabled=pending||encoding;
+    save.hidden=ready;
+    save.textContent=encoding?w[0]:words()[6]+' · 1500 × 1500';
+    canvas.hidden=ready;preview.hidden=!ready;actions.hidden=!ready;
+    share.hidden=!canShare;share.textContent=w[1];download.textContent=w[2];
+  }
+  function clearExport(){
+    exportVersion++;encoding=false;exportFile=null;
+    preview.removeAttribute('src');download.removeAttribute('href');
+    if(exportUrl)URL.revokeObjectURL(exportUrl);
+    exportUrl=null;status.textContent='';renderExport();
+  }
+  function refresh(){
+    clearExport();draw();
+  }
   function draw(){
     if(panel.hidden||!panel.open)return;
     const c=canvas.getContext('2d'),size=canvas.width;
@@ -53,14 +84,13 @@
     panel.hidden=mode!=='music';
     const w=words();
     ['Title','Pick','Reset','SongLabel','ArtistLabel','PanLabel','Export','Hint'].forEach((key,i)=>$('cover'+key).textContent=w[i]);
-    save.textContent+=' · 1500 × 1500';
-    save.disabled=pending;
+    renderExport();
     $('coverReset').hidden=!photo;
     $('coverPanRow').hidden=!photo||photo.naturalWidth===photo.naturalHeight;
     draw();
   }
   function reset(){
-    version++;pending=false;photo=null;file.value='';pan.value='50';status.textContent='';render();
+    version++;pending=false;photo=null;file.value='';pan.value='50';clearExport();render();
   }
   $('coverPick').onclick=()=>file.click();
   $('coverReset').onclick=reset;
@@ -68,7 +98,7 @@
     const source=file.files[0];file.value='';
     if(!source)return;
     const own=++version;
-    pending=true;status.textContent='';save.disabled=true;
+    pending=true;clearExport();
     let url;
     try{
       if(!source.size||source.size>15*1024*1024||!/^image\/(jpeg|png|webp|heic|heif)$/i.test(source.type))throw Error();
@@ -79,20 +109,41 @@
     }catch{if(own===version)status.textContent=words()[8];}
     finally{if(url)URL.revokeObjectURL(url);if(own===version){pending=false;render();}}
   };
-  save.onclick=()=>{
-    if(pending||panel.hidden||!panel.open)return;
+  // Prepare a real JPEG once, then use a separate user gesture for native sharing.
+  // No data-URL download or server request: some embedded iOS browsers hang on those downloads.
+  const encode=()=>new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error('encode timeout')),15000);
+    try{canvas.toBlob(blob=>{clearTimeout(timer);resolve(blob);},'image/jpeg',.92);}
+    catch(error){clearTimeout(timer);reject(error);}
+  });
+  save.onclick=async()=>{
+    if(pending||encoding||panel.hidden||!panel.open||exportUrl)return;
+    const own=++exportVersion;
+    encoding=true;status.textContent='';renderExport();
     try{
       draw();
-      const a=document.createElement('a');
-      a.download='kreator-cover.jpg';a.href=canvas.toDataURL('image/jpeg',.94);
-      if(!a.href.startsWith('data:image/jpeg'))throw Error();
-      document.body.append(a);a.click();a.remove();
-    }catch{status.textContent=words()[9];}
+      const blob=await encode();
+      if(own!==exportVersion)return;
+      if(!blob||!blob.size||blob.type!=='image/jpeg')throw Error();
+      if(typeof File==='function')exportFile=new File([blob],'kreator-cover.jpg',{type:'image/jpeg'});
+      exportUrl=URL.createObjectURL(blob);
+      preview.src=exportUrl;preview.alt=canvas.getAttribute('aria-label')||words()[0];
+      download.href=exportUrl;
+      status.textContent=exportWords()[canShareFile()?3:4];
+    }catch{if(own===exportVersion)status.textContent=words()[9];}
+    finally{if(own===exportVersion){encoding=false;renderExport();}}
   };
-  for(const el of [title,artist,pan])el.oninput=draw;
-  panel.ontoggle=draw;
-  document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',render));
-  $('lang').addEventListener('change',render);
+  share.onclick=async()=>{
+    if(!canShareFile())return;
+    const own=exportVersion;
+    try{await navigator.share({files:[exportFile]});}
+    catch(error){if(own===exportVersion&&error.name!=='AbortError')status.textContent=exportWords()[5];}
+  };
+  for(const el of [title,artist,pan])el.oninput=refresh;
+  panel.ontoggle=()=>{if(panel.open)draw();else clearExport();};
+  document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{if(mode!=='music')clearExport();render();}));
+  $('lang').addEventListener('change',()=>{render();if(exportUrl)status.textContent=exportWords()[canShareFile()?3:4];});
+  window.addEventListener('pagehide',clearExport);
   window.creatorCover={clear(){panel.open=false;title.value=artist.value='';reset();canvas.width=canvas.width;}};
   render();
 })();
