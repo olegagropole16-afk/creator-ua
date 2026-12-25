@@ -116,6 +116,17 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 #coverEditor #coverActions[hidden]{display:none}
 #coverDownload{text-align:center;min-height:44px}
 #coverStatus{margin-top:6px;color:var(--blue);font-size:13px}
+#photoFormat{padding:12px 14px;border-radius:16px;border:1px solid #405474;background:var(--panel2);margin:14px 0;min-width:0}
+#photoFormat[hidden],#photoFormat [hidden]{display:none}
+#photoFormatTitle{cursor:pointer;font-weight:700;padding:5px 0}
+#photoFormat .formatRow{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+#photoFormat input,#photoFormat select,#photoFormat button:not(.btn){border:1px solid #47628a;padding:10px;border-radius:12px;font-size:16px;min-height:44px;color:var(--text);background:var(--bg)}
+#photoFormat label{display:grid;gap:5px;margin:10px 0;font-size:13px;color:var(--muted)}
+#photoFormatCanvas,#photoFormatImage{display:block;width:auto;max-width:100%;max-height:420px;height:auto;object-fit:contain;margin:10px auto;border-radius:10px}
+#photoFormatSave,#photoFormatShare,#photoFormatDownload{width:100%;margin-top:8px;text-align:center;min-height:44px}
+#photoFormatHint{display:block;color:var(--muted);margin-top:8px}
+#photoFormatStatus{margin-top:6px;color:var(--blue);font-size:13px}
+
 #deviceTools{margin:14px 0;border:1px solid #405474;border-radius:16px;padding:12px;background:var(--panel2);min-width:0}
 #deviceTools[hidden],#deviceTools [hidden],#deviceTools audio[hidden],#deviceTools video[hidden]{display:none}
 #deviceTools .deviceRow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -213,6 +224,27 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 <div class="deviceRow"><a id="deviceSave" download></a><button id="deviceRemove" type="button"></button></div>
 </div>
 </div>
+<details id="photoFormat" hidden>
+<summary id="photoFormatTitle">Фото для соцмереж</summary>
+<div class="formatRow">
+<button type="button" id="photoFormatPick"></button>
+<input hidden type="file" id="photoFormatFile" accept="image/jpeg,image/png,image/webp,image/heic,image/heif">
+<button type="button" id="photoFormatRemove" hidden></button>
+</div>
+<div id="photoFormatControls" hidden>
+<label><span id="photoFormatLabel"></span><select id="photoFormatSize"><option id="photoFormatSquare" value="square"></option><option id="photoFormatPortrait" value="portrait"></option><option id="photoFormatStory" value="story"></option><option id="photoFormatWide" value="wide"></option></select></label>
+<label id="photoFormatPanRow" hidden><span id="photoFormatPanLabel"></span><input type="range" min="0" max="100" value="50" id="photoFormatPan"></label>
+<canvas id="photoFormatCanvas" width="1" height="1" role="img"></canvas>
+<img id="photoFormatImage" hidden alt="">
+<button type="button" class="btn" id="photoFormatSave"></button>
+<div id="photoFormatActions" hidden>
+<button type="button" id="photoFormatShare" class="btn" hidden></button>
+<a id="photoFormatDownload" class="btn secondary" download></a>
+</div>
+</div>
+<small id="photoFormatHint"></small>
+<div id="photoFormatStatus" role="status"></div>
+</details>
 <details id="coverEditor" hidden>
 <summary id="coverTitle">Обкладинка пісні</summary>
 <div class="coverGrid">
@@ -722,7 +754,7 @@ window.addEventListener("hashchange",openInstallHelp);openInstallHelp();
     updateSave();
   }
   function clearOutput(){
-    result=null;window.creatorGenre?.setResult(null);window.creatorMusic?.clear();window.creatorLocalTrack?.clear();window.creatorDevice?.clear();window.creatorCover?.clear();hasResult=false;$("prompt").value="";$("output").textContent=localeText[currentLang()].output;$("statusline").textContent="";
+    result=null;window.creatorGenre?.setResult(null);window.creatorMusic?.clear();window.creatorLocalTrack?.clear();window.creatorDevice?.clear();window.creatorCover?.clear();window.creatorPhotoFormat?.clear();hasResult=false;$("prompt").value="";$("output").textContent=localeText[currentLang()].output;$("statusline").textContent="";
   }
   function setScope(next){
     if(next!==null&&(typeof next!=="string"||!/^[A-Za-z0-9_-]{1,80}$/.test(next)))next=null;
@@ -911,6 +943,7 @@ window.addEventListener("hashchange",openInstallHelp);openInstallHelp();
 <script src="/content-templates.js?v=1"></script>
 <script src="/music-prep.js?v=3"></script>
 <script src="/cover.js?v=2"></script>
+<script src="/photo-format.js?v=1"></script>
 <script src="/device-tools.js?v=1"></script>
 <script src="/local-track.js?v=1"></script>
 <script src="/music-style.js?v=3"></script>
