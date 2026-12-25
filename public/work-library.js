@@ -82,7 +82,7 @@
     updateSave();
   }
   function clearOutput(){
-    result=null;window.creatorGenre?.setResult(null);window.creatorMusic?.clear();window.creatorLocalTrack?.clear();window.creatorDevice?.clear();hasResult=false;$("prompt").value="";$("output").textContent=localeText[currentLang()].output;$("statusline").textContent="";
+    result=null;window.creatorGenre?.setResult(null);window.creatorMusic?.clear();window.creatorLocalTrack?.clear();window.creatorDevice?.clear();window.creatorCover?.clear();hasResult=false;$("prompt").value="";$("output").textContent=localeText[currentLang()].output;$("statusline").textContent="";
   }
   function setScope(next){
     if(next!==null&&(typeof next!=="string"||!/^[A-Za-z0-9_-]{1,80}$/.test(next)))next=null;

@@ -100,6 +100,18 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 .brandActions button:disabled{opacity:.48;cursor:default}
 #brandStatus{min-height:1em;margin-top:8px;font-size:13px;color:var(--blue)}
 @media(max-width:480px){.brandFields{grid-template-columns:1fr}.brandActions button{flex:1 1 auto}}
+#coverEditor{padding:12px 14px;border-radius:16px;border:1px solid #405474;background:var(--panel2);margin:14px 0}
+#coverEditor [hidden],#coverEditor[hidden]{display:none}
+#coverTitle{cursor:pointer;font-weight:700;padding:5px 0}
+.coverGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px;margin:14px 0}
+.coverGrid>*{min-width:0}
+#coverEditor input,#coverEditor button{border:1px solid #47628a;padding:11px;border-radius:12px;font-size:16px;min-height:44px}
+#coverEditor input,#coverEditor button:not(.btn){color:var(--text);background:var(--bg)}
+#coverEditor label{display:block;margin-top:12px}
+#coverEditor input,#coverExport{width:100%;margin-top:6px}
+#coverEditor button{cursor:pointer}
+#coverEditor small{color:var(--muted)}
+#coverCanvas{width:100%;height:auto;display:block;border-radius:10px}
 #deviceTools{margin:14px 0;border:1px solid #405474;border-radius:16px;padding:12px;background:var(--panel2);min-width:0}
 #deviceTools[hidden],#deviceTools [hidden],#deviceTools audio[hidden],#deviceTools video[hidden]{display:none}
 #deviceTools .deviceRow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -197,6 +209,24 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 <div class="deviceRow"><a id="deviceSave" download></a><button id="deviceRemove" type="button"></button></div>
 </div>
 </div>
+<details id="coverEditor" hidden>
+<summary id="coverTitle">Обкладинка пісні</summary>
+<div class="coverGrid">
+<div>
+<button type="button" id="coverPick"></button>
+<input hidden type="file" id="coverFile" accept="image/jpeg,image/png,image/webp,image/heic,image/heif">
+<button type="button" id="coverReset" hidden></button>
+<label><span id="coverSongLabel"></span><input id="coverSong" maxlength="70" autocomplete="off"></label>
+<label><span id="coverArtistLabel"></span><input id="coverArtist" maxlength="48" autocomplete="off"></label>
+<label id="coverPanRow" hidden><span id="coverPanLabel"></span><input type="range" min="0" max="100" value="50" id="coverPan"></label>
+</div>
+<div>
+<canvas id="coverCanvas" width="1500" height="1500" role="img"></canvas>
+<button id="coverExport" type="button" class="btn"></button>
+</div>
+</div>
+<small id="coverHint"></small><div role="status" id="coverStatus"></div>
+</details>
 <section id="localTrack" hidden aria-labelledby="pickTrack">
 <button type="button" id="pickTrack" aria-describedby="localTrackHint">Прослухати свій трек</button>
 <input type="file" id="trackFile" accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav" hidden>
@@ -683,7 +713,7 @@ window.addEventListener("hashchange",openInstallHelp);openInstallHelp();
     updateSave();
   }
   function clearOutput(){
-    result=null;window.creatorGenre?.setResult(null);window.creatorMusic?.clear();window.creatorLocalTrack?.clear();window.creatorDevice?.clear();hasResult=false;$("prompt").value="";$("output").textContent=localeText[currentLang()].output;$("statusline").textContent="";
+    result=null;window.creatorGenre?.setResult(null);window.creatorMusic?.clear();window.creatorLocalTrack?.clear();window.creatorDevice?.clear();window.creatorCover?.clear();hasResult=false;$("prompt").value="";$("output").textContent=localeText[currentLang()].output;$("statusline").textContent="";
   }
   function setScope(next){
     if(next!==null&&(typeof next!=="string"||!/^[A-Za-z0-9_-]{1,80}$/.test(next)))next=null;
@@ -871,6 +901,7 @@ window.addEventListener("hashchange",openInstallHelp);openInstallHelp();
 <script src="/brand-profile.js?v=1"></script>
 <script src="/content-templates.js?v=1"></script>
 <script src="/music-prep.js?v=3"></script>
+<script src="/cover.js?v=1"></script>
 <script src="/device-tools.js?v=1"></script>
 <script src="/local-track.js?v=1"></script>
 <script src="/music-style.js?v=3"></script>
