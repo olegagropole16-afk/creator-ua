@@ -32,7 +32,7 @@
   }
   function keyboard(){stop();field.focus();note(tr(6));}
   $("dictate").onclick=()=>{
-    if(locked)return;
+    if(locked||window.creatorDevice?.recording())return;
     if(rec){try{rec.stop();}catch{stop();}return;}
     if(!Speech){keyboard();return;}
     try{
@@ -111,6 +111,7 @@
   document.addEventListener("visibilitychange",()=>{if(document.hidden&&rec)stop();});
   new MutationObserver(labels).observe($("privateTools"),{attributes:true,attributeFilter:["hidden"]});
   window.creatorCapture={
+    stopDictation:stop,
     clear,
     hasPhoto:()=>Boolean(photo),
     lock(value){

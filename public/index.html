@@ -100,6 +100,14 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 .brandActions button:disabled{opacity:.48;cursor:default}
 #brandStatus{min-height:1em;margin-top:8px;font-size:13px;color:var(--blue)}
 @media(max-width:480px){.brandFields{grid-template-columns:1fr}.brandActions button{flex:1 1 auto}}
+#deviceTools{margin:14px 0;border:1px solid #405474;border-radius:16px;padding:12px;background:var(--panel2);min-width:0}
+#deviceTools[hidden],#deviceTools [hidden],#deviceTools audio[hidden],#deviceTools video[hidden]{display:none}
+#deviceTools .deviceRow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#deviceTools button,#deviceTools a{padding:10px 12px;min-height:44px;cursor:pointer;border-radius:12px;background:#192b45;border:1px solid #47628a;color:#eef4ff;font:inherit}
+#deviceTools button[aria-pressed=true]{background:#72233d;border-color:#fd93ad}
+#deviceTools small{display:block;color:var(--muted);margin-top:8px}
+#deviceTools [role=status]{overflow-wrap:anywhere;color:#baccff}
+#deviceTools audio,#deviceTools video{width:100%;display:block;max-height:52vh;border-radius:12px;margin:10px 0}
 #localTrack{padding:14px;margin:14px 0;border:1px solid #405474;border-radius:16px;background:var(--panel2);min-width:0}
 #localTrack [hidden],#localTrack[hidden]{display:none}
 #localTrack button{cursor:pointer;color:var(--text);background:#192b45;border:1px solid #47628a;border-radius:12px;min-height:44px;padding:8px 14px;font:inherit}
@@ -172,6 +180,23 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 <div class="studio"><aside class="side"><strong>✦ WORKSPACE</strong>
 <button class="active" data-mode="text">✍️ Тексти</button><button data-mode="social">📱 Соцмережі</button><button data-mode="idea">💡 Ідеї</button><button data-mode="image">🎨 Фото</button><button data-mode="video">🎬 Відео</button><button data-mode="music">🎵 Музика</button></aside>
 <div class="work"><h3 id="tooltitle">AI Генератор текстів</h3><p id="tooldesc">Опиши, що хочеш створити, — отримай стартовий варіант.</p>
+<div id="deviceTools" hidden>
+<div class="deviceRow">
+<button id="voiceRecord" type="button" hidden></button>
+<button id="lyricsImport" type="button" hidden></button>
+<button id="videoPick" type="button" hidden></button>
+<button id="videoShoot" type="button" hidden></button>
+</div>
+<input hidden type="file" id="lyricsInput" accept=".txt,text/plain">
+<input hidden type="file" id="videoInput" accept="video/*">
+<input hidden type="file" id="videoCamera" accept="video/*" capture="environment">
+<small id="deviceHint"></small>
+<div role="status" id="deviceStatus"></div>
+<div id="deviceResult" hidden>
+<div id="devicePlayer"></div>
+<div class="deviceRow"><a id="deviceSave" download></a><button id="deviceRemove" type="button"></button></div>
+</div>
+</div>
 <section id="localTrack" hidden aria-labelledby="pickTrack">
 <button type="button" id="pickTrack" aria-describedby="localTrackHint">Прослухати свій трек</button>
 <input type="file" id="trackFile" accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav" hidden>
@@ -658,7 +683,7 @@ window.addEventListener("hashchange",openInstallHelp);openInstallHelp();
     updateSave();
   }
   function clearOutput(){
-    result=null;window.creatorGenre?.setResult(null);window.creatorMusic?.clear();window.creatorLocalTrack?.clear();hasResult=false;$("prompt").value="";$("output").textContent=localeText[currentLang()].output;$("statusline").textContent="";
+    result=null;window.creatorGenre?.setResult(null);window.creatorMusic?.clear();window.creatorLocalTrack?.clear();window.creatorDevice?.clear();hasResult=false;$("prompt").value="";$("output").textContent=localeText[currentLang()].output;$("statusline").textContent="";
   }
   function setScope(next){
     if(next!==null&&(typeof next!=="string"||!/^[A-Za-z0-9_-]{1,80}$/.test(next)))next=null;
@@ -842,10 +867,11 @@ window.addEventListener("hashchange",openInstallHelp);openInstallHelp();
 })();
 </script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
-<script defer src="/capture.js?v=7"></script>
+<script defer src="/capture.js?v=8"></script>
 <script src="/brand-profile.js?v=1"></script>
 <script src="/content-templates.js?v=1"></script>
 <script src="/music-prep.js?v=3"></script>
+<script src="/device-tools.js?v=1"></script>
 <script src="/local-track.js?v=1"></script>
 <script src="/music-style.js?v=3"></script>
 <script defer src="/my-tracks.js?v=2"></script>
