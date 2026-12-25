@@ -142,8 +142,14 @@ $("videoLoad").onclick=async()=>{
   }catch{if(own===revision)$("videoStatus").textContent="Не вдалося відкрити файл. Спробуй знову.";}
   finally{if(own===revision){videoBusy=false;renderVideo();if(!videoUrl)$("videoStatus").textContent="Не вдалося відкрити файл. Спробуй знову.";}}
 };
-const mediaMessages={ready:"Запису про запуск немає. Сховище підключено.",sending:"Надсилаємо запит…",checking:"Перевіряємо статус…",unknown:"Сервер не підтвердив результат. Онови статус без повторного запуску.",auth:"Сесія завершилась. Увійди знову.",invalid:"Сервер відхилив запит. Тест не запущено.",processing:"Запис про тест є. Результат ще не підтверджено. Онови статус.",succeeded:"Успішно: файл записано, прочитано й видалено.",failed:"Тест не пройшов. Контрольний файл видалено. Потрібна перевірка.",cleanup_required:"Не вдалося підтвердити видалення контрольного файлу. Потрібна перевірка у Cloudflare.",unavailable:"Сховище недоступне.",disabled:"Тест вимкнено."};
+const mediaMessages={inactive:"Сховище підключено. Запису про запуск немає. Тест вимкнено.",ready:"Запису про запуск немає. Сховище підключено.",sending:"Надсилаємо запит…",checking:"Перевіряємо статус…",unknown:"Сервер не підтвердив результат. Онови статус без повторного запуску.",auth:"Сесія завершилась. Увійди знову.",invalid:"Сервер відхилив запит. Тест не запущено.",processing:"Запис про тест є. Результат ще не підтверджено. Онови статус.",succeeded:"Успішно: файл записано, прочитано й видалено.",failed:"Тест не пройшов. Контрольний файл видалено. Потрібна перевірка.",cleanup_required:"Не вдалося підтвердити видалення контрольного файлу. Потрібна перевірка у Cloudflare.",unavailable:"Сховище недоступне.",disabled:"Тест вимкнено."};
+function mediaStatusOf(profile){
+  if(Object.hasOwn(mediaMessages,profile.mediaProbe))return profile.mediaProbe;
+  const state=profile.mediaReadOnly;
+  return state!=="ready"&&Object.hasOwn(mediaMessages,state)?state:null;
+}
 function renderMedia(){
+  $("mediaActions").hidden=mediaState!=="ready";
   $("mediaRefresh").disabled=busy||mediaBusy||$("mediaPilot").hidden;
   $("mediaSend").disabled=busy||mediaBusy||mediaState!=="ready"||!$("mediaConsent").checked||$("mediaPilot").hidden;
   $("mediaConsent").disabled=mediaState!=="ready"||mediaBusy;
@@ -180,8 +186,8 @@ async function checkStorage(start){
     mediaState="unknown";
     if(!start){
       if(response.ok&&result.user?.id===$("accountId").textContent){
-        const state=result.mediaProbe??"disabled";
-        if(["ready","processing","succeeded","failed","cleanup_required","unavailable","disabled"].includes(state))mediaState=state;
+        const state=mediaStatusOf(result)??"disabled";
+        mediaState=state;
       }
       return;
     }
@@ -326,8 +332,13 @@ async function showSession(session){
       $("pilot").hidden=profile.textPreview!==true;
       $("trialCredits").hidden=profile.textPreview!==true;
       $("creditPilot").hidden=profile.ownerCreditTest!==true;
-      if(Object.hasOwn(mediaMessages,profile.mediaProbe)){
-        mediaState=profile.mediaProbe;$("mediaPilot").hidden=false;renderMedia();
+      const storageStatus=mediaStatusOf(profile);
+      if(storageStatus){
+        mediaState=storageStatus;$("mediaPilot").hidden=false;renderMedia();
+        if(location.hash==="#mediaPilot"){
+          $("mediaPilot").open=true;
+          $("mediaPilot").scrollIntoView?.({block:"center"});
+        }
       }
       if(Object.hasOwn(videoMessages,profile.videoPilot)){
         videoState=profile.videoPilot;$("videoPilot").hidden=false;renderVideo();

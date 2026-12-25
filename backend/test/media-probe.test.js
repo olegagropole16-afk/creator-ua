@@ -72,3 +72,17 @@ test('empty streamed POST can run the same one-shot probe',async()=>{
  assert.deepEqual(operations,['put','get','delete','head']);
  assert.equal((await run()).status,409);
 });
+
+test('owner sees read-only storage status with test off, no R2 operations',async()=>{
+ const {env,operations,call,run}=await fixture();
+ env.OWNER_MEDIA_TEST='off';
+ assert.equal((await (await call('me')).json()).mediaReadOnly,'inactive');
+ assert.equal((await (await call('me','other')).json()).mediaReadOnly,undefined);
+ assert.equal((await run()).status,403);
+ assert.deepEqual(operations,[]);
+ env.OWNER_MEDIA_TEST='one-shot-v1';
+ await run();
+ env.OWNER_MEDIA_TEST='off';
+ assert.equal((await (await call('me')).json()).mediaReadOnly,'succeeded');
+ assert.equal(operations.length,4);
+});

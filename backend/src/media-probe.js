@@ -3,7 +3,11 @@ const probeKey = 'private-media-probe-v1';
 const payload = 'creator-ua-storage-check-v1';
 
 export async function mediaOwner(env, uid) {
-  if(env.OWNER_MEDIA_TEST!=="one-shot-v1" || !env.TEXT_PREVIEW_ID_HASH || !uid) return false;
+  return env.OWNER_MEDIA_TEST==="one-shot-v1" && isOwner(env,uid);
+}
+
+async function isOwner(env,uid){
+  if(!env.TEXT_PREVIEW_ID_HASH || !uid) return false;
   const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(uid));
   return [...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,'0')).join('')===env.TEXT_PREVIEW_ID_HASH;
 }
@@ -43,4 +47,15 @@ export async function mediaProbe(env,uid){
     .bind(ok?'succeeded':'failed',error,id,uid).run();
   if(result.meta.changes!==1)return {status:202,state:'processing'};
   return {status:ok?200:502,state:ok?'succeeded':cleaned?'failed':'cleanup_required'};
+}
+
+// Reading D1 status never authorizes an R2 write or creates a test job.
+export async function mediaProfile(env,uid){
+  if(!await isOwner(env,uid))return {};
+  const enabled=env.OWNER_MEDIA_TEST==="one-shot-v1";
+  try{
+    const state=await mediaProbeStatus(env,uid);
+    if(enabled)return {mediaProbe:state};
+    return {mediaReadOnly:state==="ready"?"inactive":state};
+  }catch{return {mediaReadOnly:"unknown"};}
 }

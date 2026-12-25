@@ -1,7 +1,7 @@
 import {musicLibrary} from "./music-jobs.js";
 import {trackFile} from "./track-file.js";
 import {ownerWorksAllowed,savedWorks} from "./saved-works.js";
-import {mediaOwner,mediaProbeStatus,mediaProbe} from "./media-probe.js";
+import {mediaOwner,mediaProfile,mediaProbe} from "./media-probe.js";
 import {videoOwner,videoProfile,startPilot,checkPilot,readPilotVideo,videoRequestBody} from "./video-pilot.js";
 import {generateText, textInput, PreviewFailure} from "./text-provider.js";
 
@@ -327,7 +327,7 @@ async function handle(request, env) {
       return json({ user: auth.user, credits: account?.balance ?? 0, textPreview,
         worksCloudTest:await ownerWorksAllowed(env,auth.user.id),
         ownerCreditTest:textPreview&&env.OWNER_CREDIT_TEST==="one-shot-v1",
-        mediaProbe:await mediaOwner(env,auth.user.id)?await mediaProbeStatus(env,auth.user.id):undefined,
+        ...await mediaProfile(env,auth.user.id),
         videoPilot:await videoOwner(env,auth.user.id)?await videoProfile(env,auth.user.id):undefined,
         imagePilot:textPreview ? await imagePilotStatus(env,auth.user.id) : undefined,
         photoRemaining:textPreview ? await photoLeft(env) : undefined,
