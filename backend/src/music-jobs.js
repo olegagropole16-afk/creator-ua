@@ -74,9 +74,10 @@ export async function reconcileMusic(db,user,id,poll,verify){
       SELECT ?,user_id,?,?,?,datetime('now') FROM generation_jobs
       WHERE id=? AND user_id=? AND status='processing' AND provider_task_id=?
       ON CONFLICT(id) DO NOTHING`).bind(i?id+':'+file.format:id,file.key,mime[file.format],file.size,id,user,job.provider_task_id)));
-    const [primary]=await db.batch([db.prepare('SELECT id FROM assets WHERE id=? AND user_id=? AND object_key=? AND media_type=? AND byte_size=?')
-      .bind(id,user,ordered[0].key,mime[ordered[0].format],ordered[0].size)]);
-    if(!primary.results.length)return {state:'review'};
+    const registered=await db.batch(ordered.map((file,i)=>db.prepare(
+      'SELECT id FROM assets WHERE id=? AND user_id=? AND object_key=? AND media_type=? AND byte_size=?')
+      .bind(i?id+':'+file.format:id,user,file.key,mime[file.format],file.size)));
+    if(registered.some(row=>!row.results.length))return {state:'review'};
     await settleMusic(db,user,id,'succeeded',id);
   }else return {state:'review'};
   return {state:(await lookup(db,user,id)).status};

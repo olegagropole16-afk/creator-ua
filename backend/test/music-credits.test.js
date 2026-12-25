@@ -116,3 +116,72 @@ for(const formats of [['mp3'],['wav'],['wav','mp3']])check('completed private fo
  assert.equal(list.length,1);assert.deepEqual(list[0].formats.map(f=>f.format),[...formats].sort());
  assert.doesNotMatch(JSON.stringify(list),/private-music/);
 });
+
+import {reconcileStoredMusic} from '../src/music-storage.js';
+// Minimal parser fixtures with dummy payloads, never played or written to disk.
+function fixtures(){
+ const mp3=new Uint8Array(834);
+ for(const offset of [0,417])mp3.set([255,251,144,0],offset);
+ const wav=new Uint8Array(46);
+ wav.set([82,73,70,70,38,0,0,0,87,65,86,69,102,109,116,32,16,0,0,0,
+  1,0,1,0,68,172,0,0,136,88,1,0,2,0,16,0,100,97,116,97,2,0,0,0]);
+ return [mp3,wav].map((b,i)=>({format:i?'wav':'mp3',contentType:i?'audio/wav':'audio/mpeg',
+  original:true,size:b.length,read:async()=>b}));
+}
+function storage(){
+ const objects=new Map();
+ const MEDIA={
+  async head(key){return objects.get(key)},
+  async put(key,bytes,options){
+   assert.equal(options.onlyIf.get('If-None-Match'),'*');
+   if(objects.has(key))return null;
+   const entry={size:bytes.length,httpMetadata:options.httpMetadata,customMetadata:options.customMetadata,
+    checksums:{sha256:await crypto.subtle.digest('SHA-256',bytes)}};
+   objects.set(key,entry);
+   return entry;
+  }
+ };
+ return {objects,MEDIA};
+}
+check('private storage resumes interrupted pair without overwrite or second debit',async()=>{
+ const {db,balance}=setup(),{MEDIA,objects}=storage();
+ const {jobId}=await startMusic(db,'u','pair',3,brief,async()=>({id:'task'}));
+ const originals=fixtures();
+ const run=(user='u')=>reconcileStoredMusic({DB:db,MEDIA},user,jobId,async()=>({id:'task',status:'succeeded',originals}));
+ assert.equal((await run('other')).state,'missing');
+ assert.equal(objects.size,0);
+ const put=MEDIA.put;
+ MEDIA.put=async(key,...args)=>{if(key.endsWith('.wav'))throw Error('offline');return put(key,...args)};
+ assert.equal((await run()).state,'storage_pending');
+ assert.deepEqual(await musicLibrary(db,'u'),[]);
+ assert.equal(objects.size,1);
+ const first=[...objects.values()][0];
+ MEDIA.put=put;
+ const bytes=await originals[0].read();
+ bytes[10]=1;
+ assert.equal((await run()).state,'storage_pending');
+ bytes[10]=0;
+ first.customMetadata.user='other';
+ assert.equal((await run()).state,'storage_pending');
+ first.customMetadata.user='u';
+ assert.equal((await run()).state,'succeeded');
+ assert.equal((await run()).state,'succeeded');
+ assert.equal([...objects.values()][0],first);
+ assert.equal(objects.size,2);
+ assert.equal(balance(),2);
+ assert.deepEqual((await musicLibrary(db,'u'))[0].formats.map(x=>x.format),['mp3','wav']);
+});
+check('invalid original metadata, truncation and bad framing stay out of storage',async()=>{
+ const {db}=setup(),{MEDIA,objects}=storage();
+ const {jobId}=await startMusic(db,'u','invalid',1,brief,async()=>({id:'task'}));
+ for(const f of fixtures()){
+  for(const change of [{original:false},{size:1e9},{contentType:'text/html'},{size:f.size-1},
+   {read:async()=>new Uint8Array(f.size)},{read:async()=>{throw Error('read')}}]){
+   const result=await reconcileStoredMusic({DB:db,MEDIA},'u',jobId,async()=>({
+    id:'task',status:'succeeded',originals:[{...f,...change}]}));
+   assert.equal(result.state,'storage_pending');
+  }
+ }
+ assert.equal(objects.size,0);
+ assert.deepEqual(await musicLibrary(db,'u'),[]);
+});
