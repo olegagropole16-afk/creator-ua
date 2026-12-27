@@ -1,0 +1,21 @@
+{
+  "overheadMonthlyCents": 3000,
+  "paidSalesMonthly": 100,
+  "feeFixedCents": 0,
+  "feeBps": 200,
+  "taxReserveBps": 500,
+  "disputesReserveBps": 300,
+  "targetMarginBps": 3000,
+  "plans": [
+    {"name":"START", "priceCents":499, "credits":100},
+    {"name":"CREATOR", "priceCents":999, "credits":250},
+    {"name":"PRO", "priceCents":2499, "credits":700},
+    {"name":"BUSINESS", "priceCents":4999, "credits":1500}
+  ],
+  "models": [
+    {"name":"Умовний текст", "successCostMicros":5000, "failedCostMicros":5000, "failedAttemptsPerDelivery":1, "variableCostMicros":1000},
+    {"name":"Умовне фото", "successCostMicros":50000, "failedCostMicros":50000, "failedAttemptsPerDelivery":1, "variableCostMicros":5000},
+    {"name":"Умовне відео", "successCostMicros":600000, "failedCostMicros":600000, "failedAttemptsPerDelivery":1, "variableCostMicros":20000},
+    {"name":"Умовна музика", "successCostMicros":500000, "failedCostMicros":500000, "failedAttemptsPerDelivery":1, "variableCostMicros":10000}
+  ]
+}
