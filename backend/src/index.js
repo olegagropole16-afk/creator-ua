@@ -8,10 +8,26 @@ import {generateText, textInput, PreviewFailure} from "./text-provider.js";
 
 import {imageInput,createImage,imageModel,ImageFailure} from "./image-provider.js";
 
+// One explicit permission retry across this deployment. Never recycle the original job.
+const retryMode="retry-403-once";
+const retryKey="private-image-retry-403-v1";
+const retryEligible=`EXISTS (SELECT 1 FROM generation_jobs
+  WHERE user_id=? AND modality='image' AND provider='openai'
+    AND idempotency_key=? AND status='failed' AND error_code='permission')`;
+const retryBindings=uid=>[uid,"private-image-v1:generate:"+uid];
+
 function imageEnabled(env,action){
+  if(env.OWNER_IMAGE_TEST===retryMode)return action==="generate";
   return env.OWNER_IMAGE_TEST==="both-once"||(env.OWNER_IMAGE_TEST==="generate-once"&&action==="generate");
 }
 async function imagePilotStatus(env,uid){
+  if(env.OWNER_IMAGE_TEST===retryMode){
+    const row=await env.DB.prepare(`SELECT COALESCE(
+      (SELECT CASE WHEN user_id=? THEN status ELSE 'disabled' END FROM generation_jobs WHERE idempotency_key=?),
+      CASE WHEN ${retryEligible} THEN 'ready' ELSE 'disabled' END) AS state`)
+      .bind(uid,retryKey,...retryBindings(uid)).first();
+    return {generate:row?.state||"disabled",edit:"disabled"};
+  }
   const rows=await env.DB.prepare("SELECT idempotency_key,status FROM generation_jobs WHERE user_id=? AND modality='image' AND idempotency_key GLOB 'private-image-v1:*'").bind(uid).all();
   return Object.fromEntries(["generate","edit"].map(action=>{
     const prior=rows.results.find(row=>row.idempotency_key==="private-image-v1:"+action+":"+uid);
@@ -20,7 +36,7 @@ async function imagePilotStatus(env,uid){
 }
 async function imagePilot(request,env,origin){
   const reply=(status,state,data)=>json({state,...data},status,origin);
-  if(!["both-once","generate-once"].includes(env.OWNER_IMAGE_TEST))return reply(403,"disabled");
+  if(!imageEnabled(env,"generate"))return reply(403,"disabled");
   const auth=await requireUser(request,env);
   if(auth.error)return reply(auth.status,"auth");
   if(!await canPreview(env,auth.user))return reply(403,"disabled");
@@ -35,7 +51,14 @@ async function imagePilot(request,env,origin){
   }catch{return reply(400,"invalid");}
   if(!imageEnabled(env,input.action))return reply(403,"disabled");
   const id=crypto.randomUUID(),uid=auth.user.id;
-  const claim=await env.DB.prepare(`INSERT INTO generation_jobs
+  // Check the original failure and claim the unique slot in the same D1 statement.
+  const claim=env.OWNER_IMAGE_TEST===retryMode
+    ? await env.DB.prepare(`INSERT INTO generation_jobs
+      (id,user_id,modality,status,provider,model,idempotency_key,created_at,updated_at)
+      SELECT ?,?,'image','processing','openai',?,?,datetime('now'),datetime('now')
+      WHERE ${retryEligible} ON CONFLICT(idempotency_key) DO NOTHING`)
+      .bind(id,uid,imageModel,retryKey,...retryBindings(uid)).run()
+    : await env.DB.prepare(`INSERT INTO generation_jobs
     (id,user_id,modality,status,provider,model,idempotency_key,created_at,updated_at)
     VALUES (?,?,'image','processing','openai',?,?,datetime('now'),datetime('now'))
     ON CONFLICT(idempotency_key) DO NOTHING`).bind(id,uid,imageModel,"private-image-v1:"+input.action+":"+uid).run();
