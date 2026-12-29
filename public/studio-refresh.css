@@ -50,7 +50,11 @@ textarea,input,select{font-size:16px;min-width:0}
 #studio .notice{font-size:13px;color:#a6b5ce;line-height:1.5}
 #tools .tool p{font-size:14px}
 #tools .tool h3{font-size:16px}
-#tools .tool{padding:16px;box-shadow:none}
+#tools .tool{padding:16px;box-shadow:none;min-width:0;overflow-wrap:anywhere}
+#tools .tools{grid-template-columns:repeat(3,minmax(0,1fr))}
+.secthead>div,.footrow>div,.footlinks{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.work :is(button,a,summary),.help :is(summary,a),.hero h1{overflow-wrap:anywhere}
+@media(max-width:800px){#tools .tools{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #workLibrary,#cloudWorks{scroll-margin-top:88px}
 .mobile-dock{display:none}
 @media(max-width:800px){
@@ -94,7 +98,7 @@ textarea,input,select{font-size:16px;min-width:0}
   .mobile-dock a:first-child{color:#b6c7ff}
   .dock-icon{font-size:20px;line-height:1.1}
   .footer{padding-bottom:26px}
-  #tools .tools{grid-template-columns:1fr 1fr}
+  #tools .tools{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:360px){.top .brand{font-size:12px}.top .navright .lang{max-width:126px}.mobile-dock a{font-size:11px}.studio{padding:8px}.side button{font-size:15px}}
 @media(prefers-reduced-motion:reduce){.side button,.btn{transition:none;transform:none}}
