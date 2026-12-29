@@ -43,3 +43,35 @@ test('rounds overhead and deductions up and budget per credit down', () => {
   assert.equal(r.allocatedOverheadMicros,3334);
   assert.equal(r.sharedCreditBudgetMicros,888);
 });
+
+test('supports fractional paid failures per delivered result, rounded upward', () => {
+  const a=base(), m=a.models[0];
+  delete m.failedAttemptsPerDelivery;
+  m.failedAttemptsPer1000Deliveries=125;
+  m.failedCostMicros=50001;
+  assert.equal(evaluateEconomics(a).models[0].loadedCostMicros,116251);
+});
+test('rejects double counting or missing failed-attempt assumptions', () => {
+  const a=base(); a.models[0].failedAttemptsPer1000Deliveries=100;
+  assert.throws(()=>evaluateEconomics(a),/exactly one/);
+  delete a.models[0].failedAttemptsPerDelivery;
+  delete a.models[0].failedAttemptsPer1000Deliveries;
+  assert.throws(()=>evaluateEconomics(a),/exactly one/);
+  for(const v of [-1,0.5,null,undefined]){
+    a.models[0].failedAttemptsPer1000Deliveries=v;
+    assert.throws(()=>evaluateEconomics(a));
+  }
+});
+
+test('launch scenario blocks low-sales months and prices all verified assumptions', async () => {
+  const {readFileSync}=await import('node:fs');
+  const a=JSON.parse(readFileSync(new URL('./credit-economics.launch-scenario.json',import.meta.url),'utf8'));
+  const baseline=evaluateEconomics(a);
+  assert.equal(baseline.sharedCreditBudgetMicros,19396);
+  assert.deepEqual(baseline.models.map(m=>m.minimumCredits),[1,36,8]);
+  const low=evaluateEconomics({...a,paidSalesMonthly:10});
+  assert.equal(low.status,'unviable');
+  assert.ok(low.models.every(m=>m.minimumCredits===null));
+  const stress=evaluateEconomics({...a,paidSalesMonthly:20,models:a.models.map(m=>({...m,failedAttemptsPer1000Deliveries:250}))});
+  assert.deepEqual(stress.models.map(m=>m.minimumCredits),[2,59,12]);
+});
