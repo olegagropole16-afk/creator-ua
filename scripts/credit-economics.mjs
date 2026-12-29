@@ -48,9 +48,17 @@ export function evaluateEconomics(input) {
   const quotes = models.map(model => {
     const success = int(model.successCostMicros, 'successCostMicros');
     const fail = int(model.failedCostMicros, 'failedCostMicros');
-    const failedAttempts = int(model.failedAttemptsPerDelivery, 'failedAttemptsPerDelivery');
+    // One failed-attempt assumption is required. Per-1000 deliveries supports
+    // conservative fractions without floating point (100 means 10 failures
+    // per 100 delivered results, not 10 percent of all attempted requests).
+    const whole = Object.hasOwn(model, 'failedAttemptsPerDelivery');
+    const scaled = Object.hasOwn(model, 'failedAttemptsPer1000Deliveries');
+    if (whole === scaled) throw new TypeError('Supply exactly one failed-attempt assumption');
+    const failedBudget = whole
+      ? fail * int(model.failedAttemptsPerDelivery, 'failedAttemptsPerDelivery')
+      : ceilDiv(fail * int(model.failedAttemptsPer1000Deliveries, 'failedAttemptsPer1000Deliveries'), 1000n);
     const other = int(model.variableCostMicros, 'variableCostMicros');
-    const total = success + fail * failedAttempts + other;
+    const total = success + failedBudget + other;
     // A zero-cost mode still uses at least one paid credit in this simulation.
     const required = perCredit > 0n ? (total === 0n ? 1n : ceilDiv(total, perCredit)) : null;
     return { name: name(model.name), loadedCostMicros: asNumber(total, 'loaded cost'), minimumCredits: required === null ? null : asNumber(required, 'credits'), fitsAnyPackage: required !== null && budgets.some(plan => BigInt(plan.credits) >= required) };
