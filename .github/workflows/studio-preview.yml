@@ -1,0 +1,42 @@
+name: Studio preview checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "public/**"
+      - "frontend/test/**"
+      - ".github/workflows/studio-preview.yml"
+
+concurrency:
+  group: studio-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  studio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run existing safety and interface tests
+        run: node --test backend/test/*.test.js frontend/test/*.test.js
+      - name: Install browser for offline smoke checks
+        run: |
+          npm install --no-save --no-package-lock playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Check studio on mobile and desktop without paid requests
+        run: node frontend/test/studio-browser.cjs
+      - name: Save preview screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-preview
+          path: studio-*.png
+          if-no-files-found: ignore
+          retention-days: 3

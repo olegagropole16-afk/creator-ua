@@ -174,6 +174,7 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 #musicTransferStatus{color:var(--blue)}
 #genreStatus{font-size:13px;color:var(--blue);margin-top:6px}
 </style>
+<link rel="stylesheet" href="/studio-refresh.css?v=1">
 </head>
 <body>
 <header class="top"><div class="wrap nav">
@@ -187,27 +188,74 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 <h1>Твори більше.<br><span>Мрій без меж.</span></h1>
 <p class="lead">Відео, зображення, музика та тексти — усі творчі інструменти зі штучним інтелектом в одній студії.</p>
 <div class="heroactions"><a href="#studio" class="btn">Спробувати студію ✦</a><a href="#tools" class="btn secondary">Можливості платформи</a></div>
-<div class="micro">Для авторів, блогерів, музикантів, підприємців і команд.</div></div>
-<div class="preview"><div class="prevtop"><strong>✦ CREATOR WORKSPACE</strong><span class="live">● YOUR CREATIVE SPACE</span></div>
-<div class="promptbox"><small>ТВОЯ ІДЕЯ</small><p>Створи кінематографічний ролик про українське місто на світанку...</p></div>
-<div class="chips"><span class="chip">🎬 Відео</span><span class="chip">🎨 Зображення</span><span class="chip">🎵 Музика</span><span class="chip">✍️ Текст</span></div>
-<div class="resultmock"><strong>Твоя наступна велика ідея починається тут.</strong></div>
-<div class="prevtop" style="margin:14px 0 0"><span>CREATIVE TOOLS</span><span>ONE PLATFORM · MANY POSSIBILITIES</span></div></div>
-</section>
-<section class="wrap section" id="tools"><div class="secthead"><div><h2>Усе для твоєї творчості</h2><p>Єдиний простір для створення контенту.</p></div></div>
-<div class="tools">
-<div class="tool"><div class="toolicon">🎬</div><h3>AI Відео <span class="tag">SOON</span></h3><p>Генерація роликів, рекламних відео та коротких кліпів.</p></div>
-<div class="tool"><div class="toolicon">🎨</div><h3>AI Зображення <span class="tag">SOON</span></h3><p>Візуали, обкладинки, банери та креативні концепції.</p></div>
-<div class="tool"><div class="toolicon">🎵</div><h3>AI Музика <span class="tag">SOON</span></h3><p>Ідеї пісень, тексти, музичні концепції та генерація треків.</p></div>
-<div class="tool"><div class="toolicon">✍️</div><h3>AI Тексти</h3><p>Пости, сценарії, рекламні тексти, описи й заголовки.</p></div>
-<div class="tool"><div class="toolicon">📱</div><h3>Соцмережі</h3><p>Ідеї та контент-плани для TikTok, Instagram і YouTube.</p></div>
-<div class="tool"><div class="toolicon">🚀</div><h3>AI Маркетинг</h3><p>Креативи, пропозиції та контент для розвитку бізнесу.</p></div>
 </div></section>
 <section class="wrap section" id="studio"><div class="secthead"><div><h2>Твоя творча студія</h2><p>Спробуй інтерактивний демо-інструмент уже зараз.</p></div></div>
-<div class="studio"><aside class="side"><strong>✦ WORKSPACE</strong>
-<button class="active" data-mode="text">✍️ Тексти</button><button data-mode="social">📱 Соцмережі</button><button data-mode="idea">💡 Ідеї</button><button data-mode="image">🎨 Фото</button><button data-mode="video">🎬 Відео</button><button data-mode="music">🎵 Музика</button></aside>
+<div class="studio"><aside class="side" aria-label="Творча студія"><button type="button" data-mode="video" aria-pressed="false"><span class="mode-icon" aria-hidden="true">🎬</span><span class="mode-label">Відео</span></button><button type="button" data-mode="image" aria-pressed="false"><span class="mode-icon" aria-hidden="true">🎨</span><span class="mode-label">Фото</span></button><button type="button" data-mode="music" aria-pressed="false"><span class="mode-icon" aria-hidden="true">🎵</span><span class="mode-label">Музика</span></button><button type="button" class="active" data-mode="text" aria-pressed="true"><span class="mode-icon" aria-hidden="true">✍️</span><span class="mode-label">Тексти</span></button><button type="button" data-mode="social" aria-pressed="false"><span class="mode-icon" aria-hidden="true">📱</span><span class="mode-label">Соцмережі</span></button><button type="button" data-mode="idea" aria-pressed="false"><span class="mode-icon" aria-hidden="true">💡</span><span class="mode-label">Ідеї</span></button></aside>
 <div class="work"><h3 id="tooltitle">AI Генератор текстів</h3><p id="tooldesc">Опиши, що хочеш створити, — отримай стартовий варіант.</p>
-<div id="deviceTools" hidden>
+<label class="fieldlabel" for="prompt">ТВОЄ ЗАВДАННЯ</label><textarea id="prompt" maxlength="4000" placeholder="Наприклад: Напиши рекламний пост для кав'ярні з теплою атмосферою..."></textarea>
+<div class="capture" id="capture" hidden>
+<div class="captureRow">
+<button type="button" id="dictate" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M9 22h6"/></svg><span id="micLabel">Диктувати</span></button>
+<button type="button" id="galleryBtn"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg><span id="galleryLabel">Галерея</span></button>
+<button type="button" id="cameraBtn"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg><span id="cameraLabel">Камера</span></button>
+</div>
+<input type="file" id="galleryFile" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" hidden>
+<input type="file" id="cameraFile" accept="image/*" capture="environment" hidden>
+<small id="mediaHint"></small>
+<div role="status" id="mediaStatus"></div>
+<div id="photoBox" hidden>
+<img id="photoThumb" alt="">
+<div><small id="photoInfo"></small><button id="removePhoto" type="button">Прибрати фото</button></div>
+</div>
+</div>
+<section id="musicPrep" hidden aria-labelledby="musicTitle">
+<strong id="musicTitle">Майбутній трек · Mureka V9.6</strong>
+<p id="musicNotice">Підготуй завдання безкоштовно. Аудіогенерація ще вимкнена; ціна та якість українського вокалу не перевірені.</p>
+<div class="musicFields">
+<label><span id="musicTypeLabel">Тип треку</span><select id="musicType"><option value="song">Пісня з вокалом</option><option value="instrumental">Інструментал</option></select></label>
+<label><span id="musicDurationLabel">Тривалість</span><select id="musicDuration"><option value="">Автоматично</option><option value="120">2 хв</option><option value="180">3 хв</option><option value="240">4 хв</option><option value="300">5 хв</option></select></label>
+<label id="musicVoiceRow"><span id="musicVoiceLabel">Вокал</span><select id="musicVoice"><option value="">Автоматично</option><option value="female">Жіночий</option><option value="male">Чоловічий</option></select></label>
+</div>
+<label id="musicLyricsRow"><span id="musicLyricsLabel">Власні слова пісні (необов'язково для чернетки)</span><textarea id="musicLyrics" maxlength="5000" placeholder="Встав власний текст або текст, на який маєш права."></textarea></label>
+<div id="ownStyle" hidden>
+<button type="button" id="ownSuggest"></button>
+<div id="ownSuggestion" hidden>
+<label><span id="ownLabel"></span><select id="ownChoice"></select></label>
+<p id="ownHint"></p>
+<label><span id="ownDescription"></span><textarea readonly id="ownPrompt" rows="5"></textarea></label>
+<button type="button" id="ownCopy"></button>
+<p id="ownStatus" role="status"></p>
+</div>
+</div>
+<p id="musicHint">У полі завдання вище опиши жанр і настрій (до 1024 символів).</p>
+<p id="musicTransferStatus" hidden role="status" aria-live="polite"></p>
+<details id="myTracks" hidden>
+<summary id="tracksTitle">Мої треки</summary>
+<p id="tracksStatus" role="status" aria-live="polite"></p>
+<div id="trackList"></div>
+<button type="button" id="tracksRefresh" class="link">Оновити список</button>
+</details>
+</section>
+<div class="workrow"><select id="tone" aria-label="Стиль"><option>Креативний стиль</option><option>Професійний стиль</option><option>Дружній стиль</option><option>Енергійний стиль</option></select><button class="btn" id="generate">Створити ✦</button></div>
+<div id="privateTools" hidden>
+<strong id="aiLabel"></strong>
+<small id="aiNote"></small>
+<label id="sendPhotoLabel" hidden><input type="checkbox" id="sendPhoto"><span id="consentText"></span></label>
+<button type="button" class="btn" id="aiRun"></button>
+<div id="aiMessage" role="status"></div>
+<details><summary id="aiSummary"></summary><div id="aiList"></div><button type="button" id="aiForget"></button></details>
+</div>
+<div class="output" id="output" role="status" aria-live="polite">Тут з'явиться результат демо-генерації. Реальні AI-моделі підключимо на наступному етапі.</div>
+<div class="outputtools"><button type="button" id="copyoutput">Копіювати результат</button><button type="button" id="saveWork" disabled>Зберегти в мої роботи</button><button type="button" id="downloadoutput">Зберегти .txt</button><button type="button" hidden id="shareResult">Поділитися</button><button type="button" id="clearoutput">Очистити</button></div><section id="genreTools" hidden aria-label="Музичний стиль">
+<button id="genreOpen" type="button">🎵 Підібрати музичний стиль</button>
+<div id="genrePanel" hidden>
+<label><span id="genreLabel">Рекомендований жанр</span><select id="genreChoice"><option value="rap">Реп / Hip-hop</option><option value="pop">Поп</option><option value="ballad">Балада</option><option value="rock">Рок</option><option value="house">House / Dance</option><option value="techno">Techno</option><option value="folk">Folk</option><option value="rnb">R&amp;B</option></select></label>
+<p id="genreHint">Підказка за ключовими словами; жанр можна змінити. Аудіо не створюється.</p>
+<label><span id="genrePromptLabel">Опис звучання для генератора</span><textarea id="genrePrompt" readonly rows="4"></textarea></label>
+<div class="genreActions"><button id="genreCopy" type="button">Копіювати стиль</button><button id="genreTransfer" type="button">До музичної студії</button></div>
+<div id="genreStatus" role="status" aria-live="polite"></div>
+</div>
+</section><div class="statusline" id="statusline" aria-live="polite"></div><details id="studioExtras"><summary id="studioExtrasTitle">Додаткові інструменти</summary><div class="quick"><button type="button" data-example="post">Пост для соцмереж</button><button type="button" data-example="video">Сценарій Reels</button><button type="button" data-example="song">Ідея пісні</button><button type="button" data-example="ad">Реклама бізнесу</button></div><div id="deviceTools" hidden>
 <div class="deviceRow">
 <button id="voiceRecord" type="button" hidden></button>
 <button id="lyricsImport" type="button" hidden></button>
@@ -298,71 +346,17 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 <div class="brandActions"><button type="button" id="brandInsert">Додати до завдання</button><button type="button" id="brandSave" disabled>Зберегти профіль</button><button type="button" id="brandClear" disabled>Видалити профіль</button></div>
 <div id="brandStatus" role="status" aria-live="polite"></div>
 </details>
-<label class="fieldlabel" for="prompt">ТВОЄ ЗАВДАННЯ</label><div class="quick"><button type="button" data-example="post">Пост для соцмереж</button><button type="button" data-example="video">Сценарій Reels</button><button type="button" data-example="song">Ідея пісні</button><button type="button" data-example="ad">Реклама бізнесу</button></div><textarea id="prompt" maxlength="4000" placeholder="Наприклад: Напиши рекламний пост для кав'ярні з теплою атмосферою..."></textarea>
-<div class="capture" id="capture" hidden>
-<div class="captureRow">
-<button type="button" id="dictate" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M9 22h6"/></svg><span id="micLabel">Диктувати</span></button>
-<button type="button" id="galleryBtn"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg><span id="galleryLabel">Галерея</span></button>
-<button type="button" id="cameraBtn"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg><span id="cameraLabel">Камера</span></button>
-</div>
-<input type="file" id="galleryFile" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" hidden>
-<input type="file" id="cameraFile" accept="image/*" capture="environment" hidden>
-<small id="mediaHint"></small>
-<div role="status" id="mediaStatus"></div>
-<div id="photoBox" hidden>
-<img id="photoThumb" alt="">
-<div><small id="photoInfo"></small><button id="removePhoto" type="button">Прибрати фото</button></div>
-</div>
-</div>
-<section id="musicPrep" hidden aria-labelledby="musicTitle">
-<strong id="musicTitle">Майбутній трек · Mureka V9.6</strong>
-<p id="musicNotice">Підготуй завдання безкоштовно. Аудіогенерація ще вимкнена; ціна та якість українського вокалу не перевірені.</p>
-<div class="musicFields">
-<label><span id="musicTypeLabel">Тип треку</span><select id="musicType"><option value="song">Пісня з вокалом</option><option value="instrumental">Інструментал</option></select></label>
-<label><span id="musicDurationLabel">Тривалість</span><select id="musicDuration"><option value="">Автоматично</option><option value="120">2 хв</option><option value="180">3 хв</option><option value="240">4 хв</option><option value="300">5 хв</option></select></label>
-<label id="musicVoiceRow"><span id="musicVoiceLabel">Вокал</span><select id="musicVoice"><option value="">Автоматично</option><option value="female">Жіночий</option><option value="male">Чоловічий</option></select></label>
-</div>
-<label id="musicLyricsRow"><span id="musicLyricsLabel">Власні слова пісні (необов'язково для чернетки)</span><textarea id="musicLyrics" maxlength="5000" placeholder="Встав власний текст або текст, на який маєш права."></textarea></label>
-<div id="ownStyle" hidden>
-<button type="button" id="ownSuggest"></button>
-<div id="ownSuggestion" hidden>
-<label><span id="ownLabel"></span><select id="ownChoice"></select></label>
-<p id="ownHint"></p>
-<label><span id="ownDescription"></span><textarea readonly id="ownPrompt" rows="5"></textarea></label>
-<button type="button" id="ownCopy"></button>
-<p id="ownStatus" role="status"></p>
-</div>
-</div>
-<p id="musicHint">У полі завдання вище опиши жанр і настрій (до 1024 символів).</p>
-<p id="musicTransferStatus" hidden role="status" aria-live="polite"></p>
-<details id="myTracks" hidden>
-<summary id="tracksTitle">Мої треки</summary>
-<p id="tracksStatus" role="status" aria-live="polite"></p>
-<div id="trackList"></div>
-<button type="button" id="tracksRefresh" class="link">Оновити список</button>
-</details>
-</section>
-<div class="workrow"><select id="tone" aria-label="Стиль"><option>Креативний стиль</option><option>Професійний стиль</option><option>Дружній стиль</option><option>Енергійний стиль</option></select><button class="btn" id="generate">Створити ✦</button></div>
-<div id="privateTools" hidden>
-<strong id="aiLabel"></strong>
-<small id="aiNote"></small>
-<label id="sendPhotoLabel" hidden><input type="checkbox" id="sendPhoto"><span id="consentText"></span></label>
-<button type="button" class="btn" id="aiRun"></button>
-<div id="aiMessage" role="status"></div>
-<details><summary id="aiSummary"></summary><div id="aiList"></div><button type="button" id="aiForget"></button></details>
-</div>
-<div class="output" id="output" role="status" aria-live="polite">Тут з'явиться результат демо-генерації. Реальні AI-моделі підключимо на наступному етапі.</div>
-<div class="outputtools"><button type="button" id="copyoutput">Копіювати результат</button><button type="button" id="saveWork" disabled>Зберегти в мої роботи</button><button type="button" id="downloadoutput">Зберегти .txt</button><button type="button" hidden id="shareResult">Поділитися</button><button type="button" id="clearoutput">Очистити</button></div><section id="genreTools" hidden aria-label="Музичний стиль">
-<button id="genreOpen" type="button">🎵 Підібрати музичний стиль</button>
-<div id="genrePanel" hidden>
-<label><span id="genreLabel">Рекомендований жанр</span><select id="genreChoice"><option value="rap">Реп / Hip-hop</option><option value="pop">Поп</option><option value="ballad">Балада</option><option value="rock">Рок</option><option value="house">House / Dance</option><option value="techno">Techno</option><option value="folk">Folk</option><option value="rnb">R&amp;B</option></select></label>
-<p id="genreHint">Підказка за ключовими словами; жанр можна змінити. Аудіо не створюється.</p>
-<label><span id="genrePromptLabel">Опис звучання для генератора</span><textarea id="genrePrompt" readonly rows="4"></textarea></label>
-<div class="genreActions"><button id="genreCopy" type="button">Копіювати стиль</button><button id="genreTransfer" type="button">До музичної студії</button></div>
-<div id="genreStatus" role="status" aria-live="polite"></div>
-</div>
-</section><div class="statusline" id="statusline" aria-live="polite"></div><details id="workLibrary"><summary id="workLibraryTitle">Мої роботи</summary><small id="workLibraryHint"></small><div id="workLibraryStatus" role="status" aria-live="polite"></div><div class="outputtools"><button id="workLibrarySwitch" type="button" hidden></button><button id="exportWorks" type="button" hidden disabled>Завантажити всі (.txt)</button></div><div id="workLibraryList"></div></details><details id="cloudWorks" hidden><summary id="cloudTitle">Хмарні роботи</summary><small id="cloudHint"></small><div class="outputtools"><button id="saveCloudWork" type="button" disabled>Зберегти у хмарі</button><button id="cloudRefresh" type="button">Оновити список</button></div><div id="cloudStatus" role="status" aria-live="polite"></div><div id="cloudList"></div></details><div class="notice">Демо-версія інтерфейсу: результат створюється локальним шаблоном, зовнішні AI-моделі та облік кредитів ще не підключені.</div>
+</details><details id="workLibrary"><summary id="workLibraryTitle">Мої роботи</summary><small id="workLibraryHint"></small><div id="workLibraryStatus" role="status" aria-live="polite"></div><div class="outputtools"><button id="workLibrarySwitch" type="button" hidden></button><button id="exportWorks" type="button" hidden disabled>Завантажити всі (.txt)</button></div><div id="workLibraryList"></div></details><details id="cloudWorks" hidden><summary id="cloudTitle">Хмарні роботи</summary><small id="cloudHint"></small><div class="outputtools"><button id="saveCloudWork" type="button" disabled>Зберегти у хмарі</button><button id="cloudRefresh" type="button">Оновити список</button></div><div id="cloudStatus" role="status" aria-live="polite"></div><div id="cloudList"></div></details><div class="notice">Демо-версія інтерфейсу: результат створюється локальним шаблоном, зовнішні AI-моделі та облік кредитів ще не підключені.</div>
 </div></div></section>
+<section class="wrap section" id="tools"><div class="secthead"><div><h2>Усе для твоєї творчості</h2><p>Єдиний простір для створення контенту.</p></div></div>
+<div class="tools">
+<div class="tool"><div class="toolicon">🎬</div><h3>AI Відео <span class="tag">SOON</span></h3><p>Генерація роликів, рекламних відео та коротких кліпів.</p></div>
+<div class="tool"><div class="toolicon">🎨</div><h3>AI Зображення <span class="tag">SOON</span></h3><p>Візуали, обкладинки, банери та креативні концепції.</p></div>
+<div class="tool"><div class="toolicon">🎵</div><h3>AI Музика <span class="tag">SOON</span></h3><p>Ідеї пісень, тексти, музичні концепції та генерація треків.</p></div>
+<div class="tool"><div class="toolicon">✍️</div><h3>AI Тексти</h3><p>Пости, сценарії, рекламні тексти, описи й заголовки.</p></div>
+<div class="tool"><div class="toolicon">📱</div><h3>Соцмережі</h3><p>Ідеї та контент-плани для TikTok, Instagram і YouTube.</p></div>
+<div class="tool"><div class="toolicon">🚀</div><h3>AI Маркетинг</h3><p>Креативи, пропозиції та контент для розвитку бізнесу.</p></div>
+</div></section>
 <section class="wrap section" id="plans">
 <div class="secthead"><div><h2>Магазин кредитів</h2><p>Разові пакети без підписки. Ціни в доларах США попередні. Оплата вимкнена.</p></div></div>
 <div class="plans">
@@ -400,6 +394,7 @@ section[id]{scroll-margin-top:80px}.side button[aria-pressed="true"]{background:
 <section class="wrap section" id="help"><div class="secthead"><div><h2>Допомога та запитання</h2><p>Дізнайся, що вже працює.</p></div></div>
 <div class="help"><details><summary>Що доступно зараз?</summary><p>Безкоштовні локальні заготовки для текстів, ідей, сценаріїв, промптів та концепцій. Реальний AI тестується приватно; для всіх він ще не відкритий.</p></details><details><summary>Як працюватимуть кредити?</summary><p>Магазин кредитів працює у деморежимі. Платежі вимкнені; ціни не остаточні.</p></details><details id="installHelp"><summary>Як додати застосунок на телефон?</summary><p>iPhone: відкрий сайт у Safari, натисни «Поділитися» → «На початковий екран» (за наявності увімкни «Відкрити як вебпрограму») → «Додати». Android: відкрий сайт у Chrome, натисни ⋮ → «Встановити застосунок» або «Додати на головний екран». Якщо пункту немає, відкрий сайт у звичайному браузері. Це вебзастосунок, не версія з App Store або Google Play. Потрібен інтернет.</p></details><details><summary>Як обробляються мої дані?</summary><p>Демо створюється у браузері без зовнішнього AI. Мова, збережений профіль бренду та локальні роботи залишаються в браузері. Вхід і окремі приватні хмарні/AI-тести використовують сервер; перед AI-запитом на фото потрібна згода. Диктування може використовувати службу розпізнавання браузера. Не вводь секретні або чужі приватні дані.</p></details><div class="help-card"><strong id="feedback-title">Знайшли помилку?</strong><p id="feedback-note">Можна залишити публічний технічний відгук у GitHub. Не надсилайте особисті дані, паролі, запити чи платіжну інформацію. Приватна підтримка готується.</p><p><a id="feedback-link" href="https://github.com/olegagropole16-afk/creator-ua/issues" target="_blank" rel="noopener noreferrer">Залишити відгук у GitHub ↗</a></p></div></div></section>
 </main>
+<nav class="mobile-dock" aria-label="Навігація"><a href="#studio" id="dockStudio"><span class="dock-icon" aria-hidden="true">✦</span><span class="dock-label">Студія</span></a><a href="#workLibrary" id="dockWorks"><span class="dock-icon" aria-hidden="true">▤</span><span class="dock-label">Мої роботи</span></a><a href="#plans" id="dockCredits"><span class="dock-icon" aria-hidden="true">◈</span><span class="dock-label">Кредити</span></a><a href="/account" id="dockAccount"><span class="dock-icon" aria-hidden="true">●</span><span class="dock-label">Кабінет</span></a></nav>
 <footer class="footer"><div class="wrap footrow"><div><strong style="color:#e9efff">✦ КРЕАТОР UA</strong><div>Твори без меж.</div></div><div class="footlinks"><a href="#help" id="footer-help">Допомога</a><a href="#installHelp" id="installLink">Встановити на телефон</a><a href="https://creator-ua.olegagropole16.workers.dev/" id="site-address">Адреса сайту</a><span id="copyright">© 2026 KREATOR UA</span></div></div></footer>
 <script>
 const modes={
@@ -599,7 +594,10 @@ function applyLocale(lang){
  t.toolNames.forEach((v,i)=>set("#tools .tool:nth-child("+(i+1)+") h3",v));
  t.toolDesc.forEach((v,i)=>set("#tools .tool:nth-child("+(i+1)+") p",v));
  set("#studio h2",t.studioTitle);set("#studio .secthead p",t.studioSub);
- t.side.forEach((v,i)=>set("[data-mode='"+["text","social","idea","image","video","music"][i]+"']",v));
+ t.side.forEach((v,i)=>{const modeName=["text","social","idea","image","video","music"][i], split=v.indexOf(" ");set("[data-mode='"+modeName+"'] .mode-icon",v.slice(0,split));set("[data-mode='"+modeName+"'] .mode-label",v.slice(split+1));});
+ const refreshLabels={uk:["Додаткові інструменти","Студія","Мої роботи","Кредити","Кабінет","Навігація"],en:["More tools","Studio","My works","Credits","Account","Navigation"],pl:["Więcej narzędzi","Studio","Moje prace","Kredyty","Konto","Nawigacja"],es:["Más herramientas","Estudio","Mis obras","Créditos","Cuenta","Navegación"],de:["Weitere Tools","Studio","Meine Werke","Credits","Konto","Navigation"],fr:["Plus d’outils","Studio","Mes créations","Crédits","Compte","Navigation"]}[lang];
+ set("#studioExtrasTitle",refreshLabels[0]);["dockStudio","dockWorks","dockCredits","dockAccount"].forEach((id,i)=>set("#"+id+" .dock-label",refreshLabels[i+1]));
+ root.querySelector(".mobile-dock").setAttribute("aria-label",refreshLabels[5]);root.querySelector(".side").setAttribute("aria-label",refreshLabels[1]);
  set(".fieldlabel",t.task);
  t.quick.forEach((v,i)=>set(".quick button:nth-child("+(i+1)+")",v));
  document.querySelector("#prompt").placeholder=t.placeholder;
@@ -667,6 +665,8 @@ applyLocale(savedLang);
 function openInstallHelp(){if(location.hash==="#installHelp")document.getElementById("installHelp").open=true;}
 document.getElementById("installLink").addEventListener("click",()=>{document.getElementById("installHelp").open=true;});
 window.addEventListener("hashchange",openInstallHelp);openInstallHelp();
+$("dockWorks").addEventListener("click",()=>{$("workLibrary").open=true;});
+if(location.hash==="#workLibrary")$("workLibrary").open=true;
 
 </script>
 <script>
