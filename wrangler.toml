@@ -1,7 +1,9 @@
 name = "creator-ua"
 main = "worker.js"
 compatibility_date = "2026-12-23"
-workers_dev = true
+# Temporary access pause. Restore workers_dev and review preview access before reopening.
+workers_dev = false
+preview_urls = false
 keep_vars = true
 
 [assets]
