@@ -1,3 +1,4 @@
+import {aceOwner,acePilotProfile,aceRequestBody,startAcePilot,checkAcePilot} from "./ace-music-pilot.js";
 import {runAudioCheck} from "./audio-probe.js";
 import {musicLibrary} from "./music-jobs.js";
 import {trackFile} from "./track-file.js";
@@ -274,6 +275,21 @@ async function handle(request, env) {
     const match=/^\/api\/v1\/tracks\/([a-zA-Z0-9_-]{1,128})\.(mp3|wav)$/.exec(url.pathname);
     if(!match||request.headers.get("X-Track-Owner")!==uid)return json({error:"missing"},404,origin);
     return await trackFile(env,uid,match[1],match[2])||json({error:"missing"},404,origin);
+  }
+  if(url.pathname==="/api/v1/owner-music-test"){
+    const respond=(state,status)=>json({state},status,origin);
+    if(env.ACE_MUSIC_ENABLED!=="private-pilot")return respond("disabled",403);
+    if(request.method!=="POST")return respond("invalid",405);
+    if(url.search||request.headers.get("Origin")!==url.origin)return respond("invalid",403);
+    const auth=await requireUser(request,env);
+    if(auth.error)return respond("auth",auth.status);
+    const uid=auth.user.id;
+    if(!await aceOwner(env,uid))return respond("disabled",403);
+    const body=await aceRequestBody(request);
+    if(!body)return respond("invalid",400);
+    if(body.action==="profile")return respond(await acePilotProfile(env,uid),200);
+    const result=body.action==="check"?await checkAcePilot(env,uid):await startAcePilot(env,uid,body);
+    return respond(result.state,result.status);
   }
   if(url.pathname==="/api/v1/owner-video-test"||url.pathname==="/api/v1/owner-video-file"){
     const auth=await requireUser(request,env);
