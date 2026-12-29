@@ -7,6 +7,7 @@ const t=languages[lang], $=id=>document.getElementById(id);
 document.documentElement.lang=lang;
 $("shopLink").textContent={uk:"Магазин кредитів · Демо",en:"Credit store · Demo",de:"Credit-Shop · Demo",pl:"Sklep z kredytami · Demo",es:"Tienda de créditos · Demo",fr:"Boutique de crédits · Démo"}[lang];
 document.querySelectorAll("[data-i]").forEach(el=>el.textContent=t[el.dataset.i]);
+$("ownerToolsTitle").textContent=({uk:"Технічні інструменти власника",en:"Owner tools",pl:"Narzędzia właściciela",es:"Herramientas del propietario",de:"Inhaberwerkzeuge",fr:"Outils du propriétaire"})[lang];
 document.title="КРЕАТОР UA — "+t.heading;
 const showStatus=(key="",error=false)=>{$("status").textContent=t[key]||"";$("status").classList.toggle("error",error);};
 let mode="login", client, busy=false, recovering=false, revision=0;
@@ -272,6 +273,7 @@ function renderImage(){
   $("imageSend").textContent=action==="edit"?"Редагувати з AI":"Створити з AI";
 }
 function clearCredits(){
+  $("ownerTools").hidden=true;$("ownerTools").open=false;
   window.creatorTracks?.reset();
   clearImage();
   clearMedia();
@@ -386,6 +388,8 @@ async function showSession(session){
       $("trialCredits").hidden=profile.textPreview!==true;
       $("creditPilot").hidden=profile.ownerCreditTest!==true;
       const storageStatus=mediaStatusOf(profile);
+      $("ownerTools").hidden=!(profile.textPreview===true||profile.ownerCreditTest===true||!!storageStatus||Object.hasOwn(videoMessages,profile.videoPilot));
+      if((soundLink||location.hash==="#mediaPilot")&&!$("ownerTools").hidden)$("ownerTools").open=true;
       if(storageStatus){
         displayAudio(profile.audioCheck);
         mediaState=storageStatus;$("mediaPilot").hidden=false;renderMedia();
