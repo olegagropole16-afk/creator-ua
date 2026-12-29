@@ -55,7 +55,11 @@ function checkMp3(b){
   requireValid(count>=2);
 }
 
-async function save(bucket,user,id,taskId,source){
+export async function saveVerifiedMusicObject(bucket,user,id,taskId,source){
+  requireValid(bucket&&typeof user==='string'&&!!user&&/^[a-zA-Z0-9_-]{1,128}$/.test(id)&&
+    typeof taskId==='string'&&!!taskId&&source?.original===true&&Object.hasOwn(types,source.format)&&
+    source.contentType===types[source.format]&&typeof source.read==='function'&&
+    Number.isSafeInteger(source.size)&&source.size>0&&source.size<=limits[source.format]);
   const {format,size}=source;
   const bytes=await source.read();
   requireValid(bytes instanceof Uint8Array&&bytes.length===size);
@@ -86,7 +90,7 @@ export function reconcileStoredMusic(env,user,id,poll){
       f.contentType===types[f.format]&&typeof f.read==='function'&&
       Number.isSafeInteger(f.size)&&f.size>0&&f.size<=limits[f.format]);
     const result=[];
-    for(const f of files)result.push(await save(env.MEDIA,user,id,task.id,f));
+    for(const f of files)result.push(await saveVerifiedMusicObject(env.MEDIA,user,id,task.id,f));
     return result;
   });
 }
