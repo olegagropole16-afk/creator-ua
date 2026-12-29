@@ -1,4 +1,4 @@
-// Private, internal one-shot ACE Music pilot. Not routed from Worker yet.
+// Private, internal one-shot ACE Music pilot. Disabled unless explicitly configured.
 // No customer credits are charged. Never clear or recycle the D1 claim.
 import {aceMusicInput,aceResultUrl,aceModel,startAceMusic,aceMusicStatus} from './ace-music-provider.js';
 import {saveVerifiedMusicObject} from './music-storage.js';
@@ -18,7 +18,8 @@ export async function aceOwner(env,uid){
   return [...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,'0')).join('')===env.TEXT_PREVIEW_ID_HASH;
 }
 async function job(env,uid){
-  return env.DB.prepare(`SELECT id,status,provider_task_id,error_code FROM generation_jobs
+  return env.DB.prepare(`SELECT id,status,provider_task_id,error_code,
+    created_at<datetime('now','-6 days') AS expired FROM generation_jobs
     WHERE user_id=? AND idempotency_key=? AND modality='music' AND provider='ace-music' AND model=?`)
     .bind(uid,pilotKey,aceModel).first();
 }
@@ -26,6 +27,7 @@ function state(row){
   if(!row)return null;
   if(row.status!=='processing')return row.status;
   if(!row.provider_task_id)return 'unknown_start';
+  if(row.expired)return 'review_required';
   return row.error_code==='storage_pending'?'storage_pending':'processing';
 }
 function configured(env){
@@ -113,6 +115,7 @@ export async function checkAcePilot(env,uid,fetcher=fetch){
   if(!env.DB)return reply(503,'unavailable');
   const row=await job(env,uid);
   if(!row||row.status!=='processing'||!row.provider_task_id)return reply(200,await acePilotProfile(env,uid));
+  if(row.expired)return reply(409,'review_required');
   if(!configured(env))return reply(503,'unavailable');
   // Lease prevents concurrent polling/storage and avoids rapid requests. Limit to 6 days
   // to leave margin before the provider's documented 7-day expiry.
@@ -157,4 +160,27 @@ export async function checkAcePilot(env,uid,fetcher=fetch){
       WHERE id=? AND user_id=? AND status='processing'`).bind(row.id,uid).run();
     return reply(202,'storage_pending');
   }
+}
+
+export async function aceRequestBody(request){
+  const limit=32768;
+  if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json'||
+    Number(request.headers.get('content-length'))>limit||!request.body)return null;
+  const reader=request.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});
+  let total=0,raw='';
+  try{
+    while(true){
+      const {done,value}=await reader.read();
+      if(done)break;
+      total+=value.byteLength;
+      if(total>limit){await reader.cancel();return null;}
+      raw+=decoder.decode(value,{stream:true});
+    }
+    const data=JSON.parse(raw+decoder.decode());
+    if(!data||typeof data!=='object'||Array.isArray(data))return null;
+    if(data.action==='profile'||data.action==='check')return Object.keys(data).length===1?data:null;
+    if(data.action!=='start'||Object.keys(data).length!==5)return null;
+    aceMusicInput(data);
+    return data;
+  }catch{return null;}finally{reader.releaseLock();}
 }
