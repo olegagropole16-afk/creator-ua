@@ -8,6 +8,10 @@ on:
       - "frontend/test/**"
       - ".github/workflows/studio-preview.yml"
 
+concurrency:
+  group: studio-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
