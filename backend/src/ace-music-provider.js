@@ -10,7 +10,7 @@ const taskPattern = /^t_[0-9a-f]{32}$/;
 const requestPattern = /^[a-zA-Z0-9_-]{1,100}$/;
 export class AceMusicFailure extends Error {}
 
-function input(brief) {
+export function aceMusicInput(brief) {
   if (!brief || typeof brief !== 'object' || Array.isArray(brief) ||
       brief.confirmApiCost !== true || brief.confirmOriginalRights !== true ||
       typeof brief.style !== 'string' || !brief.style.trim() || brief.style.length > 2000 ||
@@ -32,7 +32,7 @@ function auth(env) {
 // Do not automatically resubmit after an uncertain result. Reconciliation may use
 // the same key and identical body within the documented 24h window, never a fresh key.
 export async function startAceMusic(env,brief,requestId,fetcher=fetch) {
-  const body=input(brief);
+  const body=aceMusicInput(brief);
   if (typeof requestId !== 'string' || !requestPattern.test(requestId)) throw new AceMusicFailure('invalid_request_id');
   const headers={...auth(env),'Content-Type':'application/json','Idempotency-Key':'creator-music-'+requestId};
   let response,task;
@@ -48,7 +48,7 @@ export async function startAceMusic(env,brief,requestId,fetcher=fetch) {
   return {providerTaskId:task.task_id};
 }
 
-function resultUrl(value) {
+export function aceResultUrl(value) {
   if(typeof value!=='string'||value.length>4096)throw new AceMusicFailure('invalid_result');
   let url;
   try{url=new URL(value);}catch{throw new AceMusicFailure('invalid_result');}
@@ -77,8 +77,8 @@ export async function aceMusicStatus(env,taskId,fetcher=fetch) {
   if(!song||typeof song!=='object')throw new AceMusicFailure('invalid_result');
   // Only return internal download descriptors; no network downloads or ledger settlement yet.
   // If either requested format is missing, keep the reservation for review.
-  const originals=[{format:'mp3',internalUrl:resultUrl(song.audio_url)},
-    {format:'wav',internalUrl:resultUrl(song.wav_url)}];
+  const originals=[{format:'mp3',internalUrl:aceResultUrl(song.audio_url)},
+    {format:'wav',internalUrl:aceResultUrl(song.wav_url)}];
   if(originals[0].internalUrl===originals[1].internalUrl)throw new AceMusicFailure('invalid_result');
   return {state:'succeeded',originals};
 }
