@@ -116,3 +116,60 @@ test('download rejects unapproved redirect, malformed first hop, oversized and i
     ()=>new Response(mp3,{headers:{'Content-Type':'audio/mpeg','Content-Length':'42'}})
   ])await assert.rejects(downloadAceOriginal(env,d,response));
 });
+
+import worker from '../src/index.js';
+async function withRoute(run){
+  const f=await fixture(),origin='https://studio.example.invalid',original=globalThis.fetch;
+  Object.assign(f.env,{SUPABASE_URL:'https://auth.example.invalid',SUPABASE_ANON_KEY:'fixture'});
+  globalThis.fetch=async(url,opts)=>{
+    if(String(url)==='https://auth.example.invalid/auth/v1/user'){
+      const token=opts.headers.Authorization;
+      if(token==='Bearer invalid')return new Response(null,{status:401});
+      return Response.json({id:token==='Bearer owner'?'auth':'auth2'});
+    }
+    return f.fetcher(url,opts);
+  };
+  const call=(body,{token='owner',path='/api/v1/owner-music-test',method='POST',headers={}}={})=>
+    worker.fetch(new Request(origin+path,{method,headers:{Origin:origin,Authorization:'Bearer '+token,'Content-Type':'application/json',...headers},
+      body:method==='POST'?(typeof body==='string'?body:JSON.stringify(body)):undefined}),f.env);
+  try{await run(f,call);}finally{globalThis.fetch=original;f.sql.close();}
+}
+const start={action:'start',...brief};
+test('Worker refuses inactive, foreign, unsigned, non-owner and malformed requests before submission',()=>withRoute(async(f,call)=>{
+  assert.equal((await call(start)).status,403);
+  f.env.ACE_MUSIC_ENABLED='private-pilot';
+  for(const [options,status] of [[{token:'invalid'},401],[{token:'other'},403],[{headers:{Origin:'https://other.invalid'}},403],[{method:'GET'},405],[{headers:{'Content-Type':'text/plain'}},400]]){
+    assert.equal((await call(start,options)).status,status);
+  }
+  for(const body of [null,'{',' '.repeat(33000),{...start,confirmOriginalRights:false},{...start,confirmApiCost:false},{...start,userId:'owner'},{action:'check',lyrics:'x'}]){
+    assert.equal((await call(body)).status,400);
+  }
+  assert.deepEqual(f.counts(),[0,0,0]);
+}));
+test('Worker private pilot to library and downloads, one submission, isolated accounts',()=>withRoute(async(f,call)=>{
+  f.env.ACE_MUSIC_ENABLED='private-pilot';
+  assert.deepEqual(await (await call({action:'profile'})).json(),{state:'ready'});
+  const replies=await Promise.all([call(start),call(start)]);
+  assert.deepEqual(replies.map(x=>x.status).sort(),[202,409]);
+  for(const r of replies){assert.equal(r.headers.get('cache-control'),'no-store');assert.deepEqual(Object.keys(await r.json()),['state']);}
+  f.age();
+  assert.deepEqual(await (await call({action:'check'})).json(),{state:'succeeded'});
+  const list=await (await call(null,{path:'/api/v1/tracks',method:'GET'})).json();
+  assert.equal(list.tracks.length,1);
+  for(const format of ['mp3','wav']){
+    const opts={method:'GET',path:'/api/v1/tracks/'+list.tracks[0].id+'.'+format,headers:{'X-Track-Owner':owner}};
+    const file=await call(null,opts);
+    assert.equal(file.status,200);
+    assert.deepEqual(new Uint8Array(await file.arrayBuffer()),fixtures[format]);
+    assert.equal((await call(null,{...opts,token:'other',headers:{'X-Track-Owner':'other'}})).status,404);
+  }
+  assert.deepEqual(f.counts(),[1,1,2]);
+  assert.equal(f.sql.prepare('SELECT count(*) n FROM credit_ledger').get().n,0);
+}));
+test('expired task requires review, no endless wait or paid resubmission',()=>withRoute(async(f,call)=>{
+  f.env.ACE_MUSIC_ENABLED='private-pilot';
+  await call(start);
+  f.sql.exec("UPDATE generation_jobs SET created_at=datetime('now','-7 days') WHERE modality='music'");
+  for(const body of [{action:'profile'},{action:'check'},start])assert.deepEqual(await (await call(body)).json(),{state:'review_required'});
+  assert.deepEqual(f.counts(),[1,0,0]);
+}));
