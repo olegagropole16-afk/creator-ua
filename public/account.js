@@ -90,7 +90,7 @@ const pilotMessages={
 let imageStates={},imageSequence=0,imagePhoto="",imagePending=false,imageBusy=false;
 let mediaState="",mediaBusy=false;
 let videoState="",videoBusy=false,videoUrl="",videoWaitUntil=0;
-const videoMessages={disabled:"Відеомодуль підготовлено. Платний тест ще не увімкнено.",ready:"Готово до одного платного тесту.",unavailable:"Немає доступу до сховища або Runway.",storage_required:"Спочатку має успішно завершитися тест сховища.",processing:"Runway прийняв завдання. Перевір стан через хвилину.",unknown_start:"Невідомий результат запуску. Не повторюй запит — потрібна ручна перевірка Runway.",wait:"Зачекай хвилину перед наступною перевіркою. Через 2 години потрібна ручна звірка.",storage_pending:"Runway підготував результат, але збереження ще не підтверджено. Перевір стан пізніше.",succeeded:"Відео збережено. Відкрий та завантаж MP4.",failed:"Runway не завершив генерацію. Повторна платна спроба заблокована.",cancelled:"Завдання скасовано.",invalid:"Перевір опис та згоду."};
+const videoMessages={translation_failed:"Не вдалося підготувати англійський опис. Запит у Runway не надсилали. Повторну спробу заблоковано.",disabled:"Відеомодуль підготовлено. Платний тест ще не увімкнено.",ready:"Готово до одного платного тесту.",unavailable:"Немає доступу до сховища, OpenAI або Runway.",storage_required:"Спочатку має успішно завершитися тест сховища.",processing:"Runway прийняв завдання. Перевір стан через хвилину.",unknown_start:"Невідомий результат запуску. Не повторюй запит — потрібна ручна перевірка Runway.",wait:"Зачекай хвилину перед наступною перевіркою. Через 2 години потрібна ручна звірка.",storage_pending:"Runway підготував результат, але збереження ще не підтверджено. Перевір стан пізніше.",succeeded:"Відео збережено. Відкрий та завантаж MP4.",failed:"Runway не завершив генерацію. Повторна платна спроба заблокована.",cancelled:"Завдання скасовано.",invalid:"Перевір опис та згоду."};
 function renderVideo(){
   const checking=["processing","storage_pending","wait"].includes(videoState);
   const locked=busy||videoBusy||$("videoPilot").hidden;
@@ -98,7 +98,7 @@ function renderVideo(){
   $("videoConsent").disabled=$("videoPrompt").disabled=locked||videoState!=="ready";
   $("videoCheck").hidden=!checking;$("videoCheck").disabled=locked||!checking||Date.now()<videoWaitUntil;
   $("videoLoad").hidden=videoState!=="succeeded";$("videoLoad").disabled=locked||videoState!=="succeeded"||!!videoUrl;
-  $("videoStatus").textContent=videoMessages[videoState]||"";
+  $("videoStatus").textContent=videoBusy&&videoState==="unknown_start"?"Готуємо англійський опис і запускаємо відео…":videoMessages[videoState]||"";
 }
 function clearVideo(){
   if(videoUrl)URL.revokeObjectURL(videoUrl);
@@ -118,7 +118,7 @@ async function sendVideo(action){
   renderVideo();
   try{
     const {data}=await client.auth.getSession();if(own!==revision||!data.session)return;
-    const response=await fetch("/api/v1/owner-video-test",{method:"POST",headers:{Authorization:"Bearer "+data.session.access_token,"Content-Type":"application/json"},body:JSON.stringify(action==="start"?{action,prompt,confirmApiCost:true}:{action}),cache:"no-store"});
+    const response=await fetch("/api/v1/owner-video-test",{method:"POST",headers:{Authorization:"Bearer "+data.session.access_token,"Content-Type":"application/json"},body:JSON.stringify(action==="start"?{action,prompt,confirmApiCost:true,confirmTranslation:true}:{action}),cache:"no-store"});
     const result=await response.json();if(own!==revision)return;
     if(Object.hasOwn(videoMessages,result.state))videoState=result.state;
     if(["processing","storage_pending","wait"].includes(videoState)){

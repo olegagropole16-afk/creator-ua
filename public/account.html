@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="/account.css?v=18">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 <script defer src="/my-tracks.js?v=2"></script>
-<script defer src="/account.js?v=20"></script>
+<script defer src="/account.js?v=21"></script>
 </head>
 <body>
 <header><a class="brand" href="/"><span class="logo">✦</span> КРЕАТОР <span>UA</span></a><a href="/" data-i="back">На головну</a></header>
@@ -74,8 +74,9 @@
 <summary>AI-відео · Приватний тест Runway</summary>
 <form id="videoForm">
 <small>Gen-4.5 · вертикальне відео · 5 секунд. Орієнтовна плата за один запит — $0.60 з балансу Runway. Не списує кредити сайту.</small>
+<small>Пиши своєю мовою. OpenAI підготує англійський опис для Runway. Написи в кадрі бери в лапки «…».</small>
 <label>Опис відео<textarea id="videoPrompt" minlength="3" maxlength="1000" rows="4" placeholder="Гірський пейзаж на світанку, плавний рух камери" required></textarea></label>
-<label><span><input id="videoConsent" type="checkbox"> Погоджуюсь передати опис до Runway та витратити 60 кредитів Runway на один запит.</span></label>
+<label><span><input id="videoConsent" type="checkbox"> Погоджуюсь передати опис в OpenAI для платного перекладу, а потім у Runway за 60 кредитів. Переклад оплачується окремо, навіть якщо відео не створено.</span></label>
 <button type="submit" class="primary" id="videoStart" disabled>Створити відео</button>
 <button type="button" class="link" id="videoCheck" hidden disabled>Перевірити стан</button>
 <button type="button" class="link" id="videoLoad" hidden disabled>Відкрити готове відео</button>

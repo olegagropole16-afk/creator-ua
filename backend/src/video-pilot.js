@@ -1,3 +1,4 @@
+import {translateVideo} from './video-translation.js';
 import {videoInput,startVideo,videoStatus,videoModel,VideoFailure} from './video-provider.js';
 
 const pilotKey='private-video-v1';
@@ -13,14 +14,16 @@ const reply=(status,state)=>({status,state});
 async function job(env,uid){return env.DB.prepare('SELECT id,status,provider_task_id,result_asset_id,created_at,error_code FROM generation_jobs WHERE user_id=? AND idempotency_key=?').bind(uid,pilotKey).first();}
 export async function videoProfile(env,uid){
   const row=await job(env,uid);
+  if(row?.status==='failed'&&row.error_code==='translation_failed')return 'translation_failed';
   if(row)return row.status==='processing'&&!row.provider_task_id?'unknown_start':row.status==='processing'&&row.error_code==='storage_pending'?'storage_pending':row.status;
   if(env.OWNER_VIDEO_TEST!=='one-shot-v1')return 'disabled';
-  if(!env.MEDIA||!env.RUNWAYML_API_SECRET)return 'unavailable';
+  if(!env.MEDIA||!env.RUNWAYML_API_SECRET||!env.OPENAI_API_KEY||!env.OPENAI_TEXT_MODEL)return 'unavailable';
   const probe=await env.DB.prepare("SELECT status FROM generation_jobs WHERE user_id=? AND idempotency_key='private-media-probe-v1'").bind(uid).first();
   return probe?.status==='succeeded'?'ready':'storage_required';
 }
 export async function startPilot(env,uid,body,fetcher=fetch){
   if(env.OWNER_VIDEO_TEST!=='one-shot-v1')return reply(403,'disabled');
+  if(body?.confirmTranslation!==true)return reply(400,'invalid');
   try{videoInput(body);}catch{return reply(400,'invalid');}
   const ready=await videoProfile(env,uid);
   if(ready!=='ready')return reply(409,ready);
@@ -30,8 +33,16 @@ export async function startPilot(env,uid,body,fetcher=fetch){
   VALUES (?,?,'video','processing','runway',?,?,datetime('now'),datetime('now'))
   ON CONFLICT(idempotency_key) DO NOTHING`).bind(id,uid,videoModel,pilotKey).run();
   if(claim.meta.changes!==1)return reply(409,await videoProfile(env,uid));
+  // Both billable requests share the same one-shot claim, including on timeout.
+  let prompt;
   try{
-    const started=await startVideo(env,body,fetcher);
+    prompt=await translateVideo(env,body,fetcher);
+  }catch{
+    await env.DB.prepare("UPDATE generation_jobs SET status='failed',error_code='translation_failed',updated_at=datetime('now') WHERE id=? AND user_id=? AND status='processing'").bind(id,uid).run();
+    return reply(502,'translation_failed');
+  }
+  try{
+    const started=await startVideo(env,{...body,prompt},fetcher);
     await env.DB.prepare("UPDATE generation_jobs SET provider_task_id=?,updated_at=datetime('now') WHERE id=? AND user_id=? AND status='processing'").bind(started.providerTaskId,id,uid).run();
     return reply(202,'processing');
   }catch(error){
