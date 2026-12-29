@@ -37,7 +37,8 @@ const server=http.createServer((req,res)=>{
  async function noOverflow(width,lang){
    await page.setViewportSize({width,height:844});
    await page.selectOption('#lang',lang);
-   const result=await page.evaluate(()=>({doc:document.documentElement.scrollWidth,viewport:innerWidth,tiles:[...document.querySelectorAll('[data-mode]')].map(el=>({w:el.getBoundingClientRect().width,h:el.getBoundingClientRect().height,scroll:el.scrollWidth,client:el.clientWidth,txt:el.innerText}))}));
+   const result=await page.evaluate(()=>({doc:document.documentElement.scrollWidth,viewport:innerWidth,overflow:[...document.querySelectorAll('body *')].filter(el=>{const b=el.getBoundingClientRect();return b.width&&b.right>innerWidth+1}).map(el=>({tag:el.tagName,id:el.id,cls:typeof el.className==='string'?el.className:'',right:Math.round(el.getBoundingClientRect().right),text:el.innerText?.slice(0,70)})).slice(0,15),tiles:[...document.querySelectorAll('[data-mode]')].map(el=>({w:el.getBoundingClientRect().width,h:el.getBoundingClientRect().height,scroll:el.scrollWidth,client:el.clientWidth,txt:el.innerText}))}));
+   if(result.doc>result.viewport+1)await page.screenshot({path:'studio-overflow.png',fullPage:true});
    assert.ok(result.doc<=result.viewport+1,JSON.stringify({width,lang,result}));
    assert.ok(result.tiles.every(t=>t.h>=76&&t.w>=110&&t.scroll<=t.client+2),JSON.stringify({width,lang,result}));
  }
