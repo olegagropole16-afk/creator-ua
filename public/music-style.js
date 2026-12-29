@@ -70,6 +70,18 @@
     }
     return best;
   }
+  // Suggestions only. Apply voice and tempo to the local lyrics draft,
+  // never to unrelated results or instrumental prompts.
+  const tempo={rap:94,pop:112,ballad:72,rock:128,house:124,techno:136,folk:98,rnb:86};
+  function draftStyle(key){
+    const voice=$("musicVoice")?.value;
+    const lead=voice==="male"?" Male lead vocal.":voice==="female"?" Female lead vocal.":"";
+    const brief=$("prompt")?.value||"";
+    const bpm=brief.match(/(?:^|[^0-9.,-])([1-9][0-9]{1,2})\s*(?:bpm|уд\.?\s*\/\s*хв)(?![\p{L}\p{N}])/iu);
+    const speed=bpm&&+bpm[1]>=40&&+bpm[1]<=240?+bpm[1]:tempo[key];
+    const start=boundary("без інтр[оа]|без вступу|no intro").test(brief)?" Start directly with vocals, no intro.":"";
+    return styleFor(key,false)+" "+speed+" BPM."+lead+start;
+  }
   function styleFor(key,noVoice=instrumentalOnly){
     return styles[key]+(noVoice?" Instrumental only, no vocals.":" "+vocals[key]+" Vocals in the language of the supplied lyrics; clear pronunciation.");
   }
@@ -132,7 +144,7 @@
     $("ownLabel").textContent=c[1];$("ownHint").textContent=c[2];
     $("ownDescription").textContent=c[3];$("ownCopy").textContent=c[4];
     $("ownStatus").textContent="";
-    description.value=suggestedFor&&Object.hasOwn(styles,own.value)?styleFor(own.value,false):"";
+    description.value=suggestedFor&&Object.hasOwn(styles,own.value)?draftStyle(own.value):"";
     Array.from(own.options||[]).forEach((option,i)=>option.textContent=c[7][i]);
   }
   if(own?.append){
@@ -159,6 +171,8 @@
     });
     lyrics.addEventListener("input",syncDraft);
     own.addEventListener("change",syncDraft);
+    $("musicVoice")?.addEventListener("change",syncDraft);
+    $("prompt")?.addEventListener("input",syncDraft);
     $("musicType").addEventListener("change",syncDraft);
     $("lang").addEventListener("change",syncDraft);
 

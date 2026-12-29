@@ -111,3 +111,24 @@ test('local suggestion ignores previous instrumental result and offers manual co
  block();await n.ownCopy.click();assert.ok(n.ownPrompt.selected);
  clear();assert.equal(n.ownPrompt.value,'');
 });
+
+test('own style copies current voice, requested tempo and direct start without copying the brief',async()=>{
+ const {nodes:n,clipboard}=open();
+ n.musicType.value='song';n.musicLyrics.value='Реп про місто';n.musicVoice.value='male';
+ n.prompt.value='Особисте завдання, 145 BPM, без інтро';n.ownSuggest.click();
+ assert.match(n.ownPrompt.value,/145 BPM.*Male lead vocal.*no intro/);
+ n.musicVoice.value='female';n.musicVoice.change();
+ n.prompt.value='Особисте завдання, 102 уд.\/хв';n.prompt.input();
+ await n.ownCopy.click();
+ assert.match(clipboard[0],/102 BPM.*Female lead vocal/);
+ assert.doesNotMatch(clipboard[0],/Особисте|no intro|Male lead|145/);
+ assert.equal(clipboard[0],n.ownPrompt.value);
+});
+test('style adapts to genre and leaves an automatic voice unspecified',()=>{
+ const {nodes:n}=open();
+ n.musicType.value='song';n.musicLyrics.value='Техно';n.prompt.value='999 BPM';n.ownSuggest.click();
+ assert.match(n.ownPrompt.value,/136 BPM/);
+ n.ownChoice.value='house';n.ownChoice.change();
+ assert.match(n.ownPrompt.value,/124 BPM/);
+ assert.doesNotMatch(n.ownPrompt.value,/lead vocal|999/);
+});
