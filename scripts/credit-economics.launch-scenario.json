@@ -1,0 +1,54 @@
+{
+  "overheadMonthlyCents": 3000,
+  "paidSalesMonthly": 40,
+  "feeFixedCents": 15,
+  "feeBps": 300,
+  "taxReserveBps": 500,
+  "disputesReserveBps": 200,
+  "targetMarginBps": 3000,
+  "plans": [
+    {
+      "name": "START",
+      "priceCents": 499,
+      "credits": 100
+    },
+    {
+      "name": "CREATOR",
+      "priceCents": 999,
+      "credits": 250
+    },
+    {
+      "name": "PRO",
+      "priceCents": 2499,
+      "credits": 700
+    },
+    {
+      "name": "BUSINESS",
+      "priceCents": 4999,
+      "credits": 1500
+    }
+  ],
+  "models": [
+    {
+      "name": "Text — резерв, не фактичний рахунок",
+      "successCostMicros": 10000,
+      "failedCostMicros": 10000,
+      "failedAttemptsPer1000Deliveries": 100,
+      "variableCostMicros": 1000
+    },
+    {
+      "name": "Runway Gen-4.5 — 5 секунд",
+      "successCostMicros": 600000,
+      "failedCostMicros": 610000,
+      "failedAttemptsPer1000Deliveries": 100,
+      "variableCostMicros": 30000
+    },
+    {
+      "name": "ACE Music v1 — один трек",
+      "successCostMicros": 120000,
+      "failedCostMicros": 120000,
+      "failedAttemptsPer1000Deliveries": 100,
+      "variableCostMicros": 10000
+    }
+  ]
+}
