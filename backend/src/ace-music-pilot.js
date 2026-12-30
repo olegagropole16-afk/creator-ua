@@ -6,11 +6,16 @@ const pilotKey='private-ace-music-v1';
 const limits={mp3:8*1024*1024,wav:32*1024*1024};
 const types={mp3:'audio/mpeg',wav:'audio/wav'};
 const reply=(status,state)=>({status,state});
-const verifiedHost=env=>{
-  const host=env?.ACE_DOWNLOAD_HOST;
-  // Exact, separately verified CDN hostname only (never a wildcard, IP address or client setting).
-  return typeof host==='string'&&host.length<=253&&/^(?=[a-z0-9.-]+$)(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]+$/.test(host)&&
-    !host.endsWith('.local')&&!host.endsWith('.internal')&&!host.endsWith('.localhost') ? host:null;
+const verifiedHosts=env=>{
+  // Provider says its CDN hostnames can vary. Do not infer trust from
+  // a redirect, accept wildcards, or start before the route is independently verified.
+  if(env?.ACE_DOWNLOAD_ROUTE_VERIFIED!=='yes')return null;
+  const raw=env.ACE_DOWNLOAD_HOSTS??env.ACE_DOWNLOAD_HOST;
+  if(typeof raw!=='string'||!raw||raw.length>1300)return null;
+  const hosts=raw.split(',').map(h=>h.trim());
+  const valid=h=>h.length<=253&&/^(?=[a-z0-9.-]+$)(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]+$/.test(h)&&
+    !/\.(local|internal|localhost|home|lan|test)$/.test(h);
+  return hosts.length<=5&&hosts.every(valid)?new Set(hosts):null;
 };
 export async function aceOwner(env,uid){
   if(typeof uid!=='string'||!uid||typeof env?.TEXT_PREVIEW_ID_HASH!=='string')return false;
@@ -32,7 +37,7 @@ function state(row){
 }
 function configured(env){
   return env.ACE_MUSIC_ENABLED==='private-pilot'&&typeof env.ACE_API_KEY==='string'&&!!env.ACE_API_KEY.trim()&&
-    !!env.DB&&!!env.MEDIA&&!!verifiedHost(env);
+    !!env.DB&&!!env.MEDIA&&!!verifiedHosts(env);
 }
 export async function acePilotProfile(env,uid){
   if(!await aceOwner(env,uid))return 'disabled';
@@ -70,23 +75,27 @@ export async function startAcePilot(env,uid,body,fetcher=fetch){
 }
 
 // Accept only a provider-generated signed link from the authenticated task result.
-// Follow at most one redirect to the exact server-approved host. No API key in downloads.
+// Follow at most three redirects, validating every hop against the separately
+// verified exact-host allowlist. Unknown destinations fail closed. No credentials.
 export async function downloadAceOriginal(env,descriptor,fetcher=fetch){
   const {format,internalUrl}=descriptor||{};
   if(!Object.hasOwn(limits,format))throw Error('format');
-  const host=verifiedHost(env);
-  if(!host)throw Error('origin');
+  const hosts=verifiedHosts(env);
+  if(!hosts)throw Error('origin');
   const original=aceResultUrl(internalUrl);
-  const opts={method:'GET',redirect:'manual',signal:AbortSignal.timeout(25000)};
-  let response=await fetcher(original,opts);
-  if(response.status===302){
+  const opts={method:'GET',redirect:'manual',credentials:'omit',signal:AbortSignal.timeout(25000)};
+  let response=await fetcher(original,opts),hops=0;
+  while([301,302,303,307,308].includes(response.status)){
     const raw=response.headers.get('location');
-    if(!raw||raw.length>12000)throw Error('origin');
+    await response.body?.cancel();
+    if(++hops>3)throw Error('origin');
+    if(!raw||raw.length>12000||!raw.startsWith('https://')||/[\s\\]/.test(raw))throw Error('origin');
     let target;
     try{target=new URL(raw);}catch{throw Error('origin');}
-    if(target.protocol!=='https:'||target.hostname!==host||target.port||target.username||target.password||target.hash)throw Error('origin');
-    await response.body?.cancel();
-    response=await fetcher(target.href,{...opts,redirect:'error'});
+    if(target.protocol!=='https:'||!hosts.has(target.hostname)||target.port||target.username||target.password||target.hash)throw Error('origin');
+    // No request can carry a key, cookies, or Authorization from the task API.
+    if(target.origin==='https://api.acemusic.ai')aceResultUrl(target.href);
+    response=await fetcher(raw,opts);
   }
   const contentType=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
   const allowed=format==='wav'?['audio/wav','audio/x-wav','audio/wave','application/octet-stream']:['audio/mpeg','audio/mp3','application/octet-stream'];

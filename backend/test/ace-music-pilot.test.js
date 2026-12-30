@@ -35,14 +35,14 @@ async function fixture(){
     stored.set(key,item);return item;
   },async head(key){return stored.get(key)||null;},async get(key){const a=stored.get(key);return a?{...a,body:new Response(a.data).body}:null;}};
   let posts=0,polls=0,downloads=0,failStart=false,failTask=false;
-  const env={DB,MEDIA,ACE_MUSIC_ENABLED:'off',ACE_API_KEY:'fixture',ACE_DOWNLOAD_HOST:'cdn.example.invalid',
+  const env={DB,MEDIA,ACE_MUSIC_ENABLED:'off',ACE_API_KEY:'fixture',ACE_DOWNLOAD_HOST:'cdn.example.invalid',ACE_DOWNLOAD_ROUTE_VERIFIED:'yes',
     TEXT_PREVIEW_ID_HASH:Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(owner))).toString('hex')};
   const fetcher=async(url,opts)=>{
     if(url===api+'/v1/tasks'){posts++;if(failStart)throw Error('timeout');assert.equal(opts.method,'POST');return Response.json({task_id:task,status:'queued'},{status:202});}
     if(url===api+'/v1/tasks/'+task){polls++;return Response.json({task_id:task,capability:'song_generate',status:failTask?'failed':'succeeded',result:{songs:[{audio_url:links.mp3,wav_url:links.wav}]}});}
     assert.equal(opts.headers,undefined);
     if(Object.values(links).includes(url)){assert.equal(opts.redirect,'manual');return new Response(null,{status:302,headers:{location:'https://cdn.example.invalid/'+(url===links.mp3?'mp3':'wav')}});}
-    const format=url.split('/').at(-1);assert.equal(url,'https://cdn.example.invalid/'+format);assert.equal(opts.redirect,'error');downloads++;
+    const format=url.split('/').at(-1);assert.equal(url,'https://cdn.example.invalid/'+format);assert.equal(opts.redirect,'manual');assert.equal(opts.credentials,'omit');downloads++;
     return new Response(fixtures[format],{headers:{'Content-Type':format==='mp3'?'audio/mpeg':'audio/wav','Content-Length':fixtures[format].length}});
   };
   return {env,sql,stored,fetcher,counts:()=>[posts,polls,downloads],age:()=>sql.exec("UPDATE generation_jobs SET updated_at=datetime('now','-121 seconds') WHERE idempotency_key='private-ace-music-v1'"),failStart:()=>{failStart=true},failTask:()=>{failTask=true},failStore:x=>{failStore=x}};
@@ -51,6 +51,8 @@ test('requires owner, separate flag, key, verified CDN, actual audio probe and v
   const f=await fixture(),{env,sql,fetcher}=f;
   assert.equal(await acePilotProfile(env,owner),'disabled');env.ACE_MUSIC_ENABLED='private-pilot';
   assert.equal((await startAcePilot(env,'other',brief,fetcher)).state,'disabled');
+  env.ACE_DOWNLOAD_ROUTE_VERIFIED='no';assert.equal(await acePilotProfile(env,owner),'unavailable');
+  env.ACE_DOWNLOAD_ROUTE_VERIFIED='yes';
   env.ACE_DOWNLOAD_HOST='*.example.invalid';assert.equal(await acePilotProfile(env,owner),'unavailable');
   env.ACE_DOWNLOAD_HOST='cdn.example.invalid';env.ACE_API_KEY='';assert.equal(await acePilotProfile(env,owner),'unavailable');
   env.ACE_API_KEY='fixture';assert.equal((await startAcePilot(env,owner,{...brief,confirmApiCost:false},fetcher)).state,'invalid');
@@ -102,7 +104,7 @@ test('partial storage failure keeps library empty; later check saves without ove
   assert.equal(f.stored.size,2);assert.deepEqual(f.counts(),[1,2,4]);
 });
 test('download rejects unapproved redirect, malformed first hop, oversized and incomplete response',async()=>{
-  const env={ACE_DOWNLOAD_HOST:'cdn.example.invalid'};
+  const env={ACE_DOWNLOAD_HOST:'cdn.example.invalid',ACE_DOWNLOAD_ROUTE_VERIFIED:'yes'};
   const d={format:'mp3',internalUrl:links.mp3};
   let calls=0;
   for(const loc of ['https://evil.invalid/song','https://cdn.example.invalid.evil.invalid/song','http://cdn.example.invalid/song','https://cdn.example.invalid:444/song']){
@@ -115,6 +117,35 @@ test('download rejects unapproved redirect, malformed first hop, oversized and i
     ()=>new Response(mp3,{headers:{'Content-Type':'text/html'}}),
     ()=>new Response(mp3,{headers:{'Content-Type':'audio/mpeg','Content-Length':'42'}})
   ])await assert.rejects(downloadAceOriginal(env,d,response));
+});
+
+test('direct file and bounded multiple approved HTTPS hops keep signed URLs and omit credentials',async()=>{
+  const env={ACE_DOWNLOAD_HOSTS:'cdn.example.invalid,files.example.invalid',ACE_DOWNLOAD_ROUTE_VERIFIED:'yes',ACE_API_KEY:'must-never-send'};
+  const d={format:'mp3',internalUrl:links.mp3+'?signed=x%2Fy'};
+  const chain=['https://cdn.example.invalid/song?sig=%2F','https://files.example.invalid/song?sig=%2B'];
+  const read=()=>new Response(mp3,{headers:{'Content-Type':'audio/mpeg','Content-Length':mp3.length}});
+  let calls=[];
+  const result=await downloadAceOriginal(env,d,async(url,opts)=>{
+    calls.push(url);assert.equal(opts.method,'GET');assert.equal(opts.redirect,'manual');assert.equal(opts.credentials,'omit');assert.equal(opts.headers,undefined);
+    return calls.length<=2?new Response(null,{status:302,headers:{location:chain[calls.length-1]}}):read();
+  });
+  assert.deepEqual(calls,[d.internalUrl,...chain]);assert.deepEqual(await result.read(),mp3);
+  const direct=await downloadAceOriginal(env,d,async(url,opts)=>{assert.equal(url,d.internalUrl);assert.equal(opts.headers,undefined);return read()});
+  assert.deepEqual(await direct.read(),mp3);
+});
+test('rejects unknown secondary destination, IP, credentials, wildcard and redirect loops without another request',async()=>{
+  const env={ACE_DOWNLOAD_HOSTS:'cdn.example.invalid,files.example.invalid',ACE_DOWNLOAD_ROUTE_VERIFIED:'yes'};
+  const d={format:'mp3',internalUrl:links.mp3};
+  for(const target of ['https://evil.invalid/song','https://127.0.0.1/song','https://[::1]/song','https://user:pass@files.example.invalid/song','http://files.example.invalid/song']){
+    let calls=0;
+    await assert.rejects(downloadAceOriginal(env,d,async()=>new Response(null,{status:302,headers:{location:++calls===1?'https://cdn.example.invalid/song':target}})),/origin/);
+    assert.equal(calls,2);
+  }
+  let calls=0;
+  await assert.rejects(downloadAceOriginal(env,d,async()=>{calls++;return new Response(null,{status:302,headers:{location:'https://cdn.example.invalid/song'}})}),/origin/);
+  assert.equal(calls,4);
+  for(const config of [{...env,ACE_DOWNLOAD_ROUTE_VERIFIED:'no'},{...env,ACE_DOWNLOAD_HOSTS:'*.example.invalid'},{...env,ACE_DOWNLOAD_HOSTS:'127.0.0.1'},{...env,ACE_DOWNLOAD_HOSTS:'a.internal'}])
+    await assert.rejects(downloadAceOriginal(config,d,()=>assert.fail('unexpected network')),/origin/);
 });
 
 import worker from '../src/index.js';
