@@ -79,3 +79,21 @@ main{place-items:start center;padding-top:34px}
 #myTracks{margin:0}
 #status:empty{display:none}
 @media(max-width:600px){main{padding:20px 12px}.card{padding:18px;border-radius:20px}header{padding:12px 14px}.brand{font-size:14px}header>a:last-child{font-size:14px;min-height:44px;display:flex;align-items:center}#ownerTools{padding-inline:10px}}
+
+/* Premium finish — shared sapphire and pearl palette, no changes to private access. */
+:root{--bg:#080c16;--panel:#131e30;--line:#405775;--text:#f4f7ff;--muted:#b1bed2;--blue:#9bc9ff}
+body{background:radial-gradient(ellipse at 75% 0%,#263c67,transparent 36rem),radial-gradient(ellipse at 3% 24rem,#1c2e4a,transparent 32rem),linear-gradient(160deg,#101a2c,var(--bg) 62%)}
+header{border-bottom-color:#a9c8fb24}
+.logo{background:linear-gradient(145deg,#f0f8ff,#a7cbff 45%,#958bdf);border:1px solid #f2f7ff7a;box-shadow:inset 0 1px 2px #fff9,0 4px 17px #7ea9f34a}
+.card{background:linear-gradient(145deg,#1b2b43,#141f33 56%,#101927);border-color:#557094;box-shadow:inset 0 1px 0 #cce1ff26,0 24px 56px #02050c70,0 0 34px #638ed10c}
+h1{color:#f5f8ff;text-shadow:0 2px 18px #b0d1ff22}
+.tabs{background:#0c1525;border:1px solid #354766;box-shadow:inset 0 2px 6px #0003}
+.tabs button[aria-pressed="true"]{background:linear-gradient(145deg,#3b537a,#263a5c);box-shadow:inset 0 1px 0 #f0f6ff3b;color:#fff}
+input:not([type=checkbox]),textarea,select{background:#0c1525;color:#f2f6ff;border-color:#425775;box-shadow:inset 0 2px 7px #0003}
+input:focus,textarea:focus,select:focus{border-color:#a0c4ff}
+.primary{background:linear-gradient(112deg,#d9edff,#93c5ff 36%,#c1b3fb 78%,#e0d9ff);color:#101c32;border:1px solid #f1f7ff55;box-shadow:inset 0 1px 0 #fff9,0 5px 18px #96b6ff24}
+.primary:disabled{box-shadow:none}
+.secondaryLink,#profile .profile,#ownerTools,#myTracks,#creditHistory,#trialCredits,#imagePilot,#mediaPilot,#videoPilot,#audioCheck,#soundHelp,#soundLogin{background:linear-gradient(145deg,#20334e,#151f32);border-color:#435b7d;box-shadow:inset 0 1px 0 #f2f7ff1c}
+#balance{color:#e3d8bd}
+#ownerTools>summary{color:#e4edff}
+:focus-visible{outline-color:#b4dcff}
