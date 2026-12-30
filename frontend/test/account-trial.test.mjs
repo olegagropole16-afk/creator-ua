@@ -148,9 +148,9 @@ test('audio diagnostic only starts on click, no duplicate, clears player on logo
  assert.equal(e.audioCheck.hidden,true);
 });
 
-test('direct audio link shows controls above email or explains missing access without posting',async()=>{
+test('direct audio link keeps controls inside owner tools or explains missing access without posting',async()=>{
  const html=read('html');
- assert.ok(html.indexOf('id="audioCheck"')<html.indexOf('id="profileEmail"'));
+ assert.match(html, /<details id="ownerTools" hidden>[\s\S]*?<section id="audioCheck" hidden>/);
  for(const ready of [true,false]){
    const {els:e,posted}=await open(false,undefined,undefined,undefined,undefined,ready?'succeeded':undefined,'#audioCheck',ready?'ready':undefined);
    assert.equal(e.soundLogin.hidden,false);
