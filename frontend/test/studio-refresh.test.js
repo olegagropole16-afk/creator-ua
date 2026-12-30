@@ -20,7 +20,7 @@ test("mobile navigation and secondary tools reference existing controls",()=>{
   assert.match(home,/href="#workLibrary" id="dockWorks"/);
   assert.match(home,/href="\/account" id="dockAccount"/);
   assert.match(home,/id="studioExtras"/);
-  assert.match(home,/studio-refresh\.css\?v=3/);
+  assert.match(home,/studio-refresh\.css\?v=4/);
   assert.match(css,/\.side\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
   assert.match(css,/\.side button\{min-height:84px/);
   const labels=home.match(/const refreshLabels=([^;]+);/);

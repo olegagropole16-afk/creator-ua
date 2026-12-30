@@ -79,3 +79,18 @@ main{place-items:start center;padding-top:34px}
 #myTracks{margin:0}
 #status:empty{display:none}
 @media(max-width:600px){main{padding:20px 12px}.card{padding:18px;border-radius:20px}header{padding:12px 14px}.brand{font-size:14px}header>a:last-child{font-size:14px;min-height:44px;display:flex;align-items:center}#ownerTools{padding-inline:10px}}
+
+/* AURORA visual identity for the existing account screen. */
+:root{--bg:#090d1e;--panel:#141a30;--line:#46567e;--text:#f5f7ff;--muted:#bbc7de;--blue:#89dbff}
+body{background:radial-gradient(ellipse at 82% 0%,#30215c 0%,transparent 35rem),radial-gradient(ellipse at 100% 12%,#185f7955,transparent 28rem),#090d1e}
+header{border-color:#53659350}
+.logo{background:none;color:#89eaff;font-size:34px;box-shadow:none;text-shadow:0 0 17px #4ae6f580}
+.card{background:linear-gradient(150deg,#1c2743,#12192e 62%);border-color:#53658e;box-shadow:inset 0 1px 0 #e2f0ff18,0 22px 56px #04071780}
+.tabs{background:#0f172d;border:1px solid #394967}
+.tabs button[aria-pressed="true"]{background:linear-gradient(135deg,#1f405b,#262b51);border:1px solid #60dfef;color:#f5fbff}
+input:not([type=checkbox]),textarea,select{background:#111a2f;border-color:#46567f;color:#f5f7ff}
+.primary{background:linear-gradient(105deg,#41e5ee,#7bc8ff 45%,#ad85ff);color:#071629;border:0;border-radius:14px;box-shadow:inset 0 1px 0 #fff8,0 7px 24px #43d9f22a}
+.primary:disabled{box-shadow:none}
+.secondaryLink,#profile .profile,#ownerTools,#myTracks,#creditHistory,#trialCredits,#imagePilot,#mediaPilot,#videoPilot,#audioCheck,#soundHelp,#soundLogin{background:#151e34;border-color:#43547d}
+#balance{color:#87eaf4}
+:focus-visible{outline-color:#82eaf5}
